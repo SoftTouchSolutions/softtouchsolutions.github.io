@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CSS Flexbox Tutorial</title>
+<style>
+  :root{
+    --bg:#0b1220; --panel:#111a2e; --text:#f4f7fb; --muted:#9fb0cc;
+    --accent:#facc15; --main:#34d399; --cross:#60a5fa;
+    --c1:#f472b6; --c2:#fb923c; --c3:#a78bfa; --c4:#22d3ee; --c5:#a3e635; --c6:#f87171;
+    --fs: clamp(18px, 3.3vmin, 40px);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;background:var(--bg);color:var(--text);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;
+    -webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+  #app{position:fixed;inset:0;display:grid;
+    grid-template-columns:1fr 1fr;grid-template-rows:100%}
+  @media (orientation:portrait){
+    #app{grid-template-columns:100%;grid-template-rows:46% 54%}
+  }
+
+  /* ---------- image / visual pane ---------- */
+  #visual{display:flex;align-items:center;justify-content:center;padding:5vmin;
+    background:radial-gradient(circle at 30% 30%,#16233f,#0b1220 70%)}
+  #stage{position:relative;width:100%;height:min(100%,62vmin);transition:opacity .35s,transform .35s}
+  #stage.out{opacity:0;transform:scale(.96)}
+  .flex{display:flex;width:100%;height:100%;border:2px dashed #3b4b6b;border-radius:14px;
+    padding:6px;background:rgba(255,255,255,.03)}
+  .flex > .it{display:flex;align-items:center;justify-content:center;border-radius:10px;
+    font-weight:800;font-size:clamp(18px,4.5vmin,44px);color:#0b1220;
+    min-width:0;min-height:44px;box-shadow:0 2px 0 rgba(0,0,0,.25)}
+  .it:nth-child(6n+1){background:var(--c1)} .it:nth-child(6n+2){background:var(--c2)}
+  .it:nth-child(6n+3){background:var(--c3)} .it:nth-child(6n+4){background:var(--c4)}
+  .it:nth-child(6n+5){background:var(--c5)} .it:nth-child(6n+6){background:var(--c6)}
+  .tag{position:absolute;left:0;right:0;bottom:-3.4vmin;text-align:center;
+    color:var(--muted);font-size:clamp(13px,2.2vmin,22px);font-family:ui-monospace,Menlo,Consolas,monospace}
+  /* axis arrows */
+  .ax{position:absolute;pointer-events:none;font-weight:700;font-size:clamp(12px,2.2vmin,22px)}
+  .ax i{position:absolute;display:block}
+  .ax.h{height:0}
+  .ax.m{color:var(--main)} .ax.c{color:var(--cross)}
+  .ax.m i{background:var(--main)} .ax.c i{background:var(--cross)}
+  .ax.h i{left:0;right:0;height:4px;top:-2px}
+  .ax.v i{top:0;bottom:0;width:4px;left:-2px}
+  .ax i::after{content:"";position:absolute;border:8px solid transparent}
+  .ax.m i::after{border-left-color:var(--main)} .ax.c i::after{border-left-color:var(--cross)}
+  .ax.h.fwd i::after{right:-6px;top:-6px}
+  .ax.h.rev i::after{left:-6px;top:-6px;transform:rotate(180deg)}
+  .ax.v.fwd i::after{bottom:-6px;left:-6px;transform:rotate(90deg)}
+  .ax.v.rev i::after{top:-6px;left:-6px;transform:rotate(-90deg)}
+  .ax span{position:absolute;white-space:nowrap}
+
+  /* ---------- text pane ---------- */
+  #textpane{position:relative;display:flex;flex-direction:column;justify-content:center;
+    padding:5vmin 5vmin 7vmin;overflow:hidden;background:var(--bg)}
+  #title{font-size:calc(var(--fs)*1.45);line-height:1.12;font-weight:800;color:var(--accent);
+    margin-bottom:2.6vmin;letter-spacing:-.01em}
+  #title.fly{animation:fly .7s cubic-bezier(.2,.9,.2,1) both}
+  @keyframes fly{from{transform:translateX(110vw);opacity:0}to{transform:none;opacity:1}}
+  #body{font-size:var(--fs);line-height:1.38;overflow:auto}
+  #body p{animation:rise .6s ease both}
+  #body ul{list-style:none}
+  #body li{position:relative;padding-left:1.3em;margin-bottom:.7em;opacity:0;
+    animation:rise .55s ease forwards}
+  #body li::before{content:"";position:absolute;left:0;top:.5em;width:.55em;height:.55em;
+    border-radius:50%;background:var(--accent)}
+  @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+  #body code,#title code{font-family:ui-monospace,Menlo,Consolas,monospace;
+    background:#1c2946;color:#7dd3fc;padding:.05em .35em;border-radius:6px;font-size:.92em}
+  .hint{display:block;margin-top:.9em;color:var(--accent);font-weight:700;
+    animation:pulse 1.8s ease-in-out infinite}
+  li.hint{list-style:none}
+  li.hint::before{background:transparent!important;content:"👆"!important;width:auto!important;height:auto!important;top:0!important;border-radius:0!important}
+  @keyframes pulse{50%{opacity:.55}}
+  #dots{position:absolute;left:5vmin;right:5vmin;bottom:2.2vmin;display:flex;justify-content:space-between;
+    color:var(--muted);font-size:clamp(12px,2vmin,18px)}
+  #bar{position:absolute;left:0;bottom:0;height:4px;background:var(--accent);transition:width .4s}
+  #para-dots{display:flex;gap:6px;align-items:center}
+  #para-dots b{width:9px;height:9px;border-radius:50%;background:#2a3857}
+  #para-dots b.on{background:var(--accent)}
+
+  /* ---------- code overlay ---------- */
+  #overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+    background:rgba(0,0,0,.8);opacity:0;visibility:hidden;
+    transition:opacity .3s,visibility 0s .3s}
+  #overlay.show{opacity:1;visibility:visible;transition:opacity .3s}
+  #codebox{width:min(92vw,820px);max-height:88vh;overflow:auto;background:#0d1117;
+    border:1px solid #30363d;border-radius:16px;padding:3.5vmin 4vmin;
+    transform:scale(.05);opacity:0;transform-origin:50% 50%;
+    transition:transform .35s cubic-bezier(.2,.9,.25,1.1),opacity .3s}
+  #overlay.show #codebox{transform:scale(1);opacity:1}
+  #codehead{color:#8b949e;font:600 clamp(12px,2vmin,18px) system-ui;margin-bottom:1.6vmin;
+    display:flex;justify-content:space-between}
+  pre{font:500 clamp(16px,3.1vmin,30px)/1.55 ui-monospace,"Cascadia Code",Menlo,Consolas,monospace;
+    color:#e6edf3;white-space:pre;tab-size:2}
+  .cm{color:#8b949e;font-style:italic} .sel{color:#7ee787} .cls{color:#79c0ff}
+  .pr{color:#79c0ff} .vl{color:#ffa657} .pu{color:#c9d1d9} .kw{color:#ff7b72}
+  #nav{position:fixed;inset:0;display:grid;grid-template-columns:30% 40% 30%;pointer-events:none}
+  #flash{position:fixed;top:50%;transform:translateY(-50%);font-size:6vmin;color:#fff;opacity:0;
+    pointer-events:none;transition:opacity .25s}
+</style>
+</head>
+<body>
+<div id="app">
+  <section id="visual"><div id="stage"></div></section>
+  <section id="textpane">
+    <h1 id="title"></h1>
+    <div id="body"></div>
+    <div id="dots"><span id="count"></span><span id="para-dots"></span></div>
+    <div id="bar"></div>
+  </section>
+</div>
+<div id="overlay"><div id="codebox"><div id="codehead"><span>CSS / HTML</span><span>tap anywhere to close</span></div><pre id="code"></pre></div></div>
+
+<script>
+/* ============================================================
+   Content. Based on "CSS Flexbox Ultimate Guide" (Web Dev Simplified)
+   v(containerCss, itemCss[], opts)  -> live flexbox demo (the "image")
+   ============================================================ */
+const V = (c='', items=[], o={}) => ({c, items, n:o.n||3, base:o.base===undefined?'width:20%':o.base, ax:o.ax, tag:o.tag});
+
+const S = [
+{ t:'CSS Flexbox Ultimate Guide',
+  b:['Before flexbox, layout meant <code>float</code> hacks and clearfixes','Flexbox is one of the most important CSS features of the last decade','We will cover what it is, how to use it, and its nuances'],
+  v:V('', [], {tag:'display: flex'}) },
+
+{ t:'What is flexbox?',
+  p:['Flexbox has two parts: the <b>flex container</b> (the parent) and the <b>flex items</b> (its direct children).',
+     'Container properties control the overall layout. Item properties add small tweaks to individual children.',
+     'To start, set <code>display: flex</code> on the parent.'],
+  v:V('', [], {tag:'container + 3 items'}),
+  code:`.flex-container {\n  display: flex;\n}` },
+
+{ t:'Default behavior',
+  b:['Items sit on one line, left to right','Each item is only as wide as its content','If they would overflow, they shrink to fit'],
+  v:V('', [], {base:'width:auto;padding:0 5vmin', tag:'display: flex'}) },
+
+{ t:'Main axis & cross axis',
+  p:['Flexbox does not think in block and inline. It works on a <b style="color:var(--main)">main axis</b> and a <b style="color:var(--cross)">cross axis</b>.',
+     'By default the main axis runs horizontally and the cross axis runs vertically. Main-axis layout places items horizontally, cross-axis layout places them vertically.'],
+  v:V('', [], {ax:'row', tag:'main axis = green, cross axis = blue'}) },
+
+{ t:'justify-content: flex-start',
+  b:['Positions items along the <b>main axis</b>','<code>flex-start</code> is the default','Items bunch at the start (left)'],
+  v:V('justify-content:flex-start', [], {tag:'justify-content: flex-start'}),
+  code:`.flex-item {\n  width: 20%;\n}\n\n.flex-container {\n  display: flex;\n  justify-content: flex-start;\n}` },
+
+{ t:'justify-content: flex-end',
+  b:['Items bunch at the end of the main axis','By default that is the right'],
+  v:V('justify-content:flex-end', [], {tag:'justify-content: flex-end'}),
+  code:`.flex-container {\n  display: flex;\n  justify-content: flex-end;\n}` },
+
+{ t:'justify-content: center',
+  b:['Centers items along the main axis','One of the easiest ways to center in CSS'],
+  v:V('justify-content:center', [], {tag:'justify-content: center'}),
+  code:`.flex-container {\n  display: flex;\n  justify-content: center;\n}` },
+
+{ t:'justify-content: space-between',
+  b:['Spreads leftover space evenly <b>between</b> items','Items sit as far apart as possible while filling the container'],
+  v:V('justify-content:space-between', [], {tag:'justify-content: space-between'}),
+  code:`.flex-container {\n  display: flex;\n  justify-content: space-between;\n}` },
+
+{ t:'justify-content: space-around',
+  b:['Like space-between, but adds space at the container edges too','Edge space is half the gap between items'],
+  v:V('justify-content:space-around', [], {tag:'justify-content: space-around'}),
+  code:`.flex-container {\n  display: flex;\n  justify-content: space-around;\n}` },
+
+{ t:'justify-content: space-evenly',
+  b:['Like space-around, but edge space equals the gap between items','Every gap is identical','That covers the main axis. Next: the cross axis'],
+  v:V('justify-content:space-evenly', [], {tag:'justify-content: space-evenly'}),
+  code:`.flex-container {\n  display: flex;\n  justify-content: space-evenly;\n}` },
+
+{ t:'align-items: stretch',
+  b:['Positions items along the <b>cross axis</b>','<code>stretch</code> is the default','Items fill the cross axis unless they have a set height','Here item 1 has no height so it stretches'],
+  v:V('align-items:stretch', ['height:auto','height:40%','height:50%'], {tag:'align-items: stretch'}),
+  code:`.flex-item {\n  width: 20%;\n}\n.flex-item:nth-child(1) { height: initial; }\n.flex-item:nth-child(2) { height: 100px; }\n.flex-item:nth-child(3) { height: 125px; }\n\n.flex-container {\n  display: flex;\n  align-items: stretch;\n}` },
+
+{ t:'align-items: flex-start',
+  b:['Like justify-content, but on the cross axis','Items sit at the top'],
+  v:V('align-items:flex-start', ['height:30%','height:40%','height:50%'], {tag:'align-items: flex-start'}),
+  code:`.flex-container {\n  display: flex;\n  align-items: flex-start;\n}` },
+
+{ t:'align-items: flex-end',
+  b:['Items sit at the bottom of the cross axis'],
+  v:V('align-items:flex-end', ['height:30%','height:40%','height:50%'], {tag:'align-items: flex-end'}),
+  code:`.flex-container {\n  display: flex;\n  align-items: flex-end;\n}` },
+
+{ t:'align-items: center',
+  b:['Centers items on the cross axis','Combine with <code>justify-content: center</code> to center anything perfectly'],
+  v:V('align-items:center', ['height:30%','height:40%','height:50%'], {tag:'align-items: center'}),
+  code:`.flex-container {\n  display: flex;\n  align-items: center;\n}` },
+
+{ t:'flex-direction',
+  p:['<code>flex-direction</code> sets the direction of each axis and where each one starts. It can even swap the axes.',
+     'This is why <code>justify-content</code> is "main axis" and <code>align-items</code> is "cross axis", rather than "horizontal" and "vertical".'],
+  v:V('', [], {ax:'row', tag:'flex-direction: row'}) },
+
+{ t:'flex-direction: row',
+  b:['The default','Main axis horizontal, starting at the left','Cross axis vertical, starting at the top'],
+  v:V('flex-direction:row;justify-content:flex-start;align-items:flex-start', ['height:30%','height:40%','height:50%'], {ax:'row', tag:'flex-direction: row'}),
+  code:`.flex-container {\n  display: flex;\n  flex-direction: row;\n  justify-content: flex-start;\n  align-items: flex-start;\n}` },
+
+{ t:'flex-direction: row-reverse',
+  b:['Axes are <b>not</b> swapped','Main axis now starts at the right','Cross axis still starts at the top','Items run right to left'],
+  v:V('flex-direction:row-reverse;justify-content:flex-start;align-items:flex-start', ['height:30%','height:40%','height:50%'], {ax:'row-reverse', tag:'flex-direction: row-reverse'}),
+  code:`.flex-container {\n  display: flex;\n  flex-direction: row-reverse;\n  justify-content: flex-start;\n  align-items: flex-start;\n}` },
+
+{ t:'flex-direction: column',
+  b:['Axes <b>are</b> swapped','Main axis is vertical, cross axis is horizontal','<code>justify-content</code> now moves items vertically','<code>align-items</code> now moves them horizontally'],
+  v:V('flex-direction:column;justify-content:flex-start;align-items:center', [], {ax:'column', base:'width:30%;min-height:0;flex:0 0 22%', tag:'flex-direction: column'}),
+  code:`.flex-container {\n  display: flex;\n  flex-direction: column;\n  justify-content: flex-start;\n  align-items: center;\n}` },
+
+{ t:'flex-direction: column-reverse',
+  b:['Same as column, but the main axis starts at the bottom','The key trio: <code>justify-content</code>, <code>align-items</code>, <code>flex-direction</code>, and which axis each controls'],
+  v:V('flex-direction:column-reverse;justify-content:flex-start;align-items:center', [], {ax:'column-reverse', base:'width:30%;min-height:0;flex:0 0 22%', tag:'flex-direction: column-reverse'}),
+  code:`.flex-container {\n  display: flex;\n  flex-direction: column-reverse;\n  justify-content: flex-start;\n  align-items: center;\n}` },
+
+{ t:'align-self',
+  b:['Overrides the container\'s <code>align-items</code> for <b>one</b> item','Accepts any <code>align-items</code> value','There is no <code>justify-self</code>: only the parent controls justification'],
+  v:V('align-items:flex-start', ['height:35%;align-self:flex-end','height:35%','height:35%'], {tag:'item 1: align-self: flex-end'}),
+  code:`.flex-container {\n  display: flex;\n  align-items: flex-start;\n}\n\n.flex-item:nth-child(1) {\n  align-self: flex-end;\n}` },
+
+{ t:'Sizing flex items',
+  p:['Sizing is the most confusing part of flexbox, but it comes down to three properties:',
+     '<code>flex-grow</code>, <code>flex-shrink</code> and <code>flex-basis</code>. Of these, <code>flex-grow</code> is by far the most common.'],
+  v:V('', [], {tag:'grow · shrink · basis'}) },
+
+{ t:'flex-grow: the default',
+  b:['<code>flex-grow</code> says how much of the <b>leftover</b> space an item may take','Default is <code>0</code>: no extra space','Here three 20% items leave 40% empty'],
+  v:V('', [], {tag:'flex-grow: 0 (default)'}) },
+
+{ t:'flex-grow: 1 on one item',
+  b:['That item takes all of the leftover space'],
+  v:V('', ['','flex-grow:1',''], {tag:'item 2: flex-grow: 1'}),
+  code:`.flex-item:nth-child(2) {\n  flex-grow: 1;\n}` },
+
+{ t:'flex-grow: sharing space',
+  p:['Give two items <code>flex-grow: 1</code> and each gets half of the leftover space.',
+     'Flexbox adds the grow values together (1 + 1 = 2) and each item receives its value divided by that total.'],
+  v:V('', ['flex-grow:1','flex-grow:1',''], {tag:'items 1 & 2: flex-grow: 1'}),
+  code:`.flex-item:nth-child(1),\n.flex-item:nth-child(2) {\n  flex-grow: 1;\n}` },
+
+{ t:'flex-grow: 2 and 1',
+  p:['With grow values of 2 and 1, the first item gets 2/3 of the leftover space and the second gets 1/3.',
+     'The first item is <b>not</b> twice as wide as the second. Grow only divides what is <i>left over</i>. Here the items occupy 60%, so 40% is shared out.'],
+  v:V('', ['flex-grow:2','flex-grow:1',''], {tag:'grow 2 : grow 1'}),
+  code:`.flex-item:nth-child(1) {\n  flex-grow: 2;\n}\n.flex-item:nth-child(2) {\n  flex-grow: 1;\n}` },
+
+{ t:'flex-basis',
+  b:['The item\'s <b>starting</b> size in the container','Default is <code>auto</code>: use the element\'s width','Changing it changes how much leftover space there is to grow into','Here item 1 starts at 40% instead of 20%'],
+  v:V('', ['flex-basis:40%','',''], {tag:'item 1: flex-basis: 40%'}),
+  code:`.flex-item:nth-child(1) {\n  flex-basis: 40%;\n}` },
+
+{ t:'Equal-sized items',
+  p:['If items start at different widths, <code>flex-grow: 1</code> alone will not make them equal, because the same extra space is added to every item.',
+     'Fix it by giving them all the same starting size: <code>flex-basis: 0</code>. Now everything starts equal and grows at the same rate.'],
+  v:V('', ['width:10%;flex:1 1 0','width:30%;flex:1 1 0','width:20%;flex:1 1 0'], {tag:'flex-grow: 1; flex-basis: 0'}),
+  code:`.flex-item {\n  flex-grow: 1;\n  flex-basis: 0;\n}` },
+
+{ t:'flex-shrink',
+  b:['Items that overflow shrink automatically','Because <code>flex-shrink</code> defaults to <code>1</code>','Three 50% items each shrink to about 33%'],
+  v:V('', [], {base:'width:50%', tag:'width: 50% × 3'}),
+  code:`.flex-item {\n  width: 50%;\n}` },
+
+{ t:'flex-shrink: 0',
+  b:['Item 1 refuses to shrink and stays at 50%','The other two shrink to make room'],
+  v:V('', ['flex-shrink:0','',''], {base:'width:50%', tag:'item 1: flex-shrink: 0'}),
+  code:`.flex-item {\n  width: 50%;\n}\n.flex-item:nth-child(1) {\n  flex-shrink: 0;\n}` },
+
+{ t:'flex-shrink: 2',
+  b:['Item 1 loses <b>twice</b> as much overflow as the others','Works like grow, but for overflow outside the container','Most people only need grow and the default shrink'],
+  v:V('', ['flex-shrink:2','',''], {base:'width:50%', tag:'item 1: flex-shrink: 2'}),
+  code:`.flex-item:nth-child(1) {\n  flex-shrink: 2;\n}` },
+
+{ t:'Flex wrapping',
+  p:['Flexbox is normally a single line, but sometimes you want items to wrap. Add <code>flex-wrap: wrap</code>.',
+     'Items that would overflow move to a new line instead of shrinking. Great for growing lists. For true two-dimensional layouts, use CSS Grid instead.'],
+  v:V('flex-wrap:wrap;align-content:flex-start', ['height:28%','height:28%','height:28%','height:28%','height:28%'], {n:5, base:'width:50%', tag:'flex-wrap: wrap'}),
+  code:`.flex-container {\n  flex-wrap: wrap;\n}\n.flex-item {\n  width: 50%;\n}\n\n/* turn it off again */\n.flex-container {\n  flex-wrap: nowrap;\n}` },
+
+{ t:'Wrapping with columns',
+  b:['In a column layout, wrapping creates new <b>columns</b>, not rows','The container needs a fixed height to wrap'],
+  v:V('flex-direction:column;flex-wrap:wrap;align-content:flex-start', [], {n:5, base:'width:28%;min-height:0;height:40%', tag:'column + wrap'}),
+  code:`.flex-container {\n  flex-direction: column;\n  height: 250px;\n  flex-wrap: wrap;\n}\n.flex-item {\n  height: 100px;\n}` },
+
+{ t:'align-content',
+  b:['With several rows or columns, <code>align-content</code> spaces them on the cross axis','Only matters when wrapping is on','Default is <code>normal</code>','Here every row sits at the bottom'],
+  v:V('flex-wrap:wrap;align-content:flex-end', [], {n:4, base:'width:50%;height:28%', tag:'align-content: flex-end'}),
+  code:`.flex-container {\n  height: 250px;\n  flex-wrap: wrap;\n  align-content: flex-end;\n}\n.flex-item {\n  width: 50%;\n  height: 100px;\n}\n\n/* column layout: positions horizontally */\n.flex-container {\n  flex-direction: column;\n  align-content: center;\n}` },
+
+{ t:'Adding gaps',
+  b:['<code>gap</code> adds space between items','Use it instead of margins or padding','Works with wrapped rows and columns too'],
+  v:V('gap:12px', [], {tag:'gap: 10px'}),
+  code:`.flex-container {\n  gap: 10px;\n}` },
+
+{ t:'row-gap & column-gap',
+  b:['<code>row-gap</code> only spaces the rows','<code>column-gap</code> only spaces the columns','<code>gap</code> sets both at once'],
+  v:V('flex-wrap:wrap;align-content:flex-start;row-gap:16px;column-gap:4px', [], {n:4, base:'width:48%;height:26%', tag:'row-gap: 10px'}),
+  code:`.flex-container {\n  flex-wrap: wrap;\n  row-gap: 10px;\n}\n\n.flex-container {\n  column-gap: 10px;\n}` },
+
+{ t:'order',
+  p:['<code>flex-direction</code> can reverse everything, but <code>order</code> positions items one by one. The default is 0, items run from lowest to highest, and ties keep HTML order.',
+     'Result here: 2, 3, then 1. The author advises <b>never</b> using it: screen readers follow HTML order, so visual and reading order would disagree.'],
+  v:V('', ['order:2','order:1','order:1'], {tag:'visual order: 2, 3, 1'}),
+  code:`.flex-item:nth-child(1) { order: 2; }\n.flex-item:nth-child(2) { order: 1; }\n.flex-item:nth-child(3) { order: 1; }` },
+
+{ t:'The flex shorthand',
+  b:['<code>flex</code> sets grow, shrink and basis together','<code>flex: 1 0 10px</code> = grow 1, shrink 0, basis 10px','<code>flex: 2</code> = grow 2, shrink 1, basis <b>0</b>','<code>flex: 10px</code> = grow 0, shrink 1, basis 10px'],
+  v:V('', ['flex:2','flex:1','flex:1'], {base:'width:auto', tag:'flex: 2 | flex: 1 | flex: 1'}),
+  code:`.flex-item { flex: 1 0 10px; }\n/* same as */\n.flex-item {\n  flex-grow: 1;\n  flex-shrink: 0;\n  flex-basis: 10px;\n}\n\n.flex-item { flex: 2; }\n/* grow 2, shrink 1, basis 0 */\n\n.flex-item { flex: 10px; }\n/* grow 0, shrink 1, basis 10px */` },
+
+{ t:'Conclusion',
+  b:['You do not need to memorize all of this','Come back to these slides as a reference','Remember: main axis vs cross axis explains almost everything'],
+  v:V('justify-content:space-evenly;align-items:center', ['height:35%','height:55%','height:35%'], {tag:'Happy flexing!'}) }
+];
+
+/* ============================================================
+   Engine
+   ============================================================ */
+const $ = id => document.getElementById(id);
+const stage=$('stage'), titleEl=$('title'), bodyEl=$('body'), overlay=$('overlay');
+const CYCLE_MS = 30000;
+let cur = 0, timers = [], frame = 0, codeOpen = false;
+
+const HINT = 'Tap the centre of the screen to see the code';
+const clearTimers = () => { timers.forEach(clearTimeout); timers.forEach(clearInterval); timers = []; };
+
+function axisHTML(dir){
+  const rowish = dir==='row' || dir==='row-reverse';
+  const rev = dir.endsWith('reverse');
+  const mainOrient = rowish ? 'h' : 'v';
+  const crossOrient = rowish ? 'v' : 'h';
+  // main axis along bottom edge (row) or left edge (column); cross on the opposite edge
+  let main, cross;
+  if (rowish){
+    main  = `<div class="ax m h ${rev?'rev':'fwd'}" style="left:4%;right:4%;bottom:-2.2vmin"><i></i></div>`;
+    cross = `<div class="ax c v fwd" style="top:4%;bottom:4%;right:-2.2vmin"><i></i></div>`;
+  } else {
+    main  = `<div class="ax m v ${rev?'rev':'fwd'}" style="top:4%;bottom:4%;right:-2.2vmin"><i></i></div>`;
+    cross = `<div class="ax c h fwd" style="left:4%;right:4%;bottom:-2.2vmin"><i></i></div>`;
+  }
+  return main + cross;
+}
+
+function buildVisual(v){
+  const items = [];
+  for (let i=0;i<v.n;i++)
+    items.push(`<div class="it" style="${v.base};${v.items[i]||''}">${i+1}</div>`);
+  return `<div class="flex" style="${v.c}">${items.join('')}</div>` +
+         (v.ax ? axisHTML(v.ax) : '') +
+         (v.tag ? `<div class="tag">${v.tag}</div>` : '');
+}
+
+/* simple dark-mode CSS highlighter */
+function highlight(src){
+  const esc = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  return src.split('\n').map(line=>{
+    if (/^\s*\/\*.*\*\/\s*$/.test(line)) return `<span class="cm">${esc(line)}</span>`;
+    let m;
+    if ((m = line.match(/^(\s*)(.+?)(\s*\{)\s*(\/\*.*\*\/)?$/))){
+      const sel = esc(m[2]).replace(/(\.[\w-]+)/g,'<span class="cls">$1</span>')
+                           .replace(/(:nth-child)/g,'<span class="kw">$1</span>');
+      return `${m[1]}<span class="sel">${sel}</span><span class="pu">${m[3]}</span>` + (m[4]?` <span class="cm">${esc(m[4])}</span>`:'');
+    }
+    if ((m = line.match(/^(\s*)([\w-]+)(\s*:\s*)(.+?);?(\s*\/\*.*\*\/)?$/)) && /;/.test(line)){
+      const val = esc(m[4]).replace(/(-?\d+(\.\d+)?(px|%|rem|em)?)(?![\w])/g,'<span class="vl">$1</span>');
+      return `${m[1]}<span class="pr">${m[2]}</span><span class="pu">${m[3]}</span><span class="kw">${val}</span><span class="pu">;</span>` + (m[5]?` <span class="cm">${esc(m[5])}</span>`:'');
+    }
+    // lines like ".a { x: y; }" on a single line
+    if ((m = line.match(/^(\s*)(\.[^{]+)\{\s*(.*?)\s*\}(\s*\/\*.*\*\/)?$/))){
+      const sel = esc(m[2]).replace(/(\.[\w-]+)/g,'<span class="cls">$1</span>');
+      const decls = esc(m[3]).replace(/([\w-]+)(\s*:\s*)([^;]+);?/g,'<span class="pr">$1</span><span class="pu">$2</span><span class="kw">$3</span><span class="pu">;</span> ');
+      return `${m[1]}<span class="sel">${sel}</span><span class="pu">{</span> ${decls}<span class="pu">}</span>` + (m[4]?` <span class="cm">${esc(m[4])}</span>`:'');
+    }
+    return `<span class="pu">${esc(line)}</span>`;
+  }).join('\n').replace(/\/\*[^*]*\*\//g, c => c.includes('class="cm"')?c:c);
+}
+
+function renderParagraph(s, idx){
+  const last = idx === s.p.length-1;
+  bodyEl.innerHTML = `<p>${s.p[idx]}${last && s.code ? `<span class="hint">${HINT}</span>`:''}</p>`;
+  $('para-dots').innerHTML = s.p.length>1 ? s.p.map((_,i)=>`<b class="${i===idx?'on':''}"></b>`).join('') : '';
+}
+
+function show(i, dir){
+  clearTimers();
+  cur = Math.max(0, Math.min(S.length-1, i));
+  history.replaceState(null,'','#'+(cur+1));
+  const s = S[cur];
+  $('count').textContent = `${cur+1} / ${S.length}`;
+  $('bar').style.width = ((cur+1)/S.length*100)+'%';
+  closeCode();
+
+  // visual
+  stage.classList.add('out');
+  setTimeout(()=>{ stage.innerHTML = buildVisual(s.v); stage.classList.remove('out'); }, 180);
+
+  // title flies in from the right
+  titleEl.classList.remove('fly'); void titleEl.offsetWidth;
+  titleEl.textContent = s.t;
+  titleEl.classList.add('fly');
+  bodyEl.innerHTML = ''; $('para-dots').innerHTML='';
+
+  const start = 750; // text follows the title
+  if (s.b){
+    // short text: bullet points appear one after another, then the code hint
+    const items = s.b.map(x=>`<li>${x}</li>`);
+    if (s.code) items.push(`<li class="hint">${HINT}</li>`);
+    timers.push(setTimeout(()=>{
+      bodyEl.innerHTML = `<ul>${items.join('')}</ul>`;
+      [...bodyEl.querySelectorAll('li')].forEach((li,k)=> li.style.animationDelay = (k*0.55)+'s');
+    }, start));
+  } else {
+    // long text: one paragraph at a time; cycle every 30 s if more than one
+    frame = 0;
+    timers.push(setTimeout(()=>{
+      renderParagraph(s, 0);
+      if (s.p.length > 1){
+        timers.push(setInterval(()=>{ frame = (frame+1) % s.p.length; renderParagraph(s, frame); }, CYCLE_MS));
+      }
+    }, start));
+  }
+}
+
+function openCode(){
+  const s = S[cur]; if (!s.code) return;
+  $('code').innerHTML = highlight(s.code);
+  overlay.classList.add('show'); codeOpen = true;
+}
+function closeCode(){ overlay.classList.remove('show'); codeOpen = false; }
+
+/* tap zones: left 30% = previous, centre 40% = code, right 30% = next */
+function onTap(x){
+  const w = innerWidth;
+  if (x < w*0.3) show(cur-1);
+  else if (x > w*0.7) show(cur+1);
+  else codeOpen ? closeCode() : openCode();
+}
+addEventListener('click', e => onTap(e.clientX));
+addEventListener('keydown', e => {
+  if (e.key==='ArrowRight'||e.key==='PageDown') show(cur+1);
+  else if (e.key==='ArrowLeft'||e.key==='PageUp') show(cur-1);
+  else if (e.key===' '||e.key==='Enter'||e.key==='c') { e.preventDefault(); codeOpen?closeCode():openCode(); }
+  else if (e.key==='Escape') closeCode();
+});
+/* swipe is deliberately not used: only taps change slides */
+
+const startAt = parseInt(location.hash.slice(1),10);
+show(isNaN(startAt) ? 0 : startAt-1);
+</script>
+</body>
+</html>
