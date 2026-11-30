@@ -12,7 +12,7 @@
     --fs: clamp(18px, 3.3vmin, 40px);
   }
   *{box-sizing:border-box;margin:0;padding:0}
-  html,body{height:100%;background:var(--bg);color:var(--text);
+  html,body{touch-action:pan-y;height:100%;background:var(--bg);color:var(--text);
     font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;
     -webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
   #app{position:fixed;inset:0;display:grid;
@@ -567,14 +567,34 @@ function onTap(x){
   else if (x > w*0.7) show(cur+1);
   else codeOpen ? closeCode() : openCode();
 }
-addEventListener('click', e => { if (e.target.closest('#snd')) return; onTap(e.clientX); });
+/* Touch + mouse instead of click: iOS Safari does not deliver click to non-interactive page areas, and
+   browsers cancel pointer events once a horizontal drag starts, whereas touchend always arrives.
+   A short press is a tap (left / centre / right zone); a quick horizontal drag is a swipe. */
+let down = null, lastTouch = 0;
+function gestureStart(e, pt){
+  if (e.target.closest('#snd')) { down = null; return; }
+  down = { x:pt.clientX, y:pt.clientY, t:Date.now() };
+}
+function gestureEnd(pt){
+  if (!down) return;
+  const dx = pt.clientX - down.x, dy = pt.clientY - down.y, d = down;
+  down = null;
+  if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.5) show(cur + (dx < 0 ? 1 : -1)); // swipe left = next
+  else if (Math.hypot(dx, dy) < 12 && Date.now() - d.t < 700) onTap(pt.clientX);
+}
+addEventListener('touchstart', e => { lastTouch = Date.now(); if (e.touches.length>1) down=null; else gestureStart(e, e.changedTouches[0]); }, {passive:true});
+addEventListener('touchend',   e => { lastTouch = Date.now(); gestureEnd(e.changedTouches[0]); }, {passive:true});
+addEventListener('touchcancel', () => { down = null; });
+// mouse (ignore the emulated mouse events a touch generates)
+addEventListener('mousedown', e => { if (Date.now()-lastTouch > 800) gestureStart(e, e); });
+addEventListener('mouseup',   e => { if (Date.now()-lastTouch > 800) gestureEnd(e); });
+addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('keydown', e => {
   if (e.key==='ArrowRight'||e.key==='PageDown') show(cur+1);
   else if (e.key==='ArrowLeft'||e.key==='PageUp') show(cur-1);
   else if (e.key===' '||e.key==='Enter'||e.key==='c') { e.preventDefault(); codeOpen?closeCode():openCode(); }
   else if (e.key==='Escape') closeCode();
 });
-/* swipe is deliberately not used: only taps change slides */
 
 setSoundUI();
 const startAt = parseInt(location.hash.slice(1),10);
