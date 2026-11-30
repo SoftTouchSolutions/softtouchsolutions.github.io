@@ -97,6 +97,13 @@
     color:#e6edf3;white-space:pre;tab-size:2}
   .cm{color:#8b949e;font-style:italic} .sel{color:#7ee787} .cls{color:#79c0ff}
   .pr{color:#79c0ff} .vl{color:#ffa657} .pu{color:#c9d1d9} .kw{color:#ff7b72}
+  #snd{position:fixed;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));
+    z-index:30;width:clamp(44px,7vmin,64px);height:clamp(44px,7vmin,64px);border-radius:50%;
+    border:1px solid #3b4b6b;background:rgba(11,18,32,.75);color:var(--text);cursor:pointer;
+    display:flex;align-items:center;justify-content:center;backdrop-filter:blur(6px)}
+  #snd svg{width:58%;height:58%}
+  #snd .off{display:none} #snd.muted .on{display:none} #snd.muted .off{display:block}
+  #snd.muted{color:var(--muted)}
   #nav{position:fixed;inset:0;display:grid;grid-template-columns:30% 40% 30%;pointer-events:none}
   #flash{position:fixed;top:50%;transform:translateY(-50%);font-size:6vmin;color:#fff;opacity:0;
     pointer-events:none;transition:opacity .25s}
@@ -112,8 +119,15 @@
     <div id="bar"></div>
   </section>
 </div>
+<button id="snd" aria-label="Toggle narration" title="Narration on/off">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M11 5 6 9H2v6h4l5 4z" fill="currentColor"/>
+    <g class="on"><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></g>
+    <g class="off"><path d="m16 9 6 6M22 9l-6 6"/></g>
+  </svg></button>
 <div id="overlay"><div id="codebox"><div id="codehead"><span>CSS / HTML</span><span>tap anywhere to close</span></div><pre id="code"></pre></div></div>
 
+<script src="audio/manifest.js"></script>
 <script>
 /* ============================================================
    Content. Based on "CSS Flexbox Ultimate Guide" (Web Dev Simplified)
@@ -324,6 +338,93 @@ const stage=$('stage'), titleEl=$('title'), bodyEl=$('body'), overlay=$('overlay
 const CYCLE_MS = 30000;
 let cur = 0, timers = [], frame = 0, codeOpen = false;
 
+/* ---------- text to speech (Web Speech API) ---------- */
+const TTS = 'speechSynthesis' in window;
+let soundOn = true;
+try { soundOn = localStorage.getItem('fbox-sound') !== 'off'; } catch(e){}
+let voice = null, token = 0;
+function pickVoice(){
+  if (!TTS) return;
+  // espeak exposes thousands of voice+variant combos: use a plain English one
+  const v = speechSynthesis.getVoices().filter(x=>/^en/i.test(x.lang) && !x.name.includes('+'));
+  voice = v.find(x=>/^en-GB$/i.test(x.lang)) || v.find(x=>/^en-US$/i.test(x.lang)) || v[0] || null;
+}
+if (TTS){ pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+const plain = h => { const d=document.createElement('div'); d.innerHTML=h; return d.textContent.replace(/\s+/g,' ').trim(); };
+/* Neural voice: the same engine as the Claude Stop hook, via tts_http.py on localhost.
+   Falls back to the browser's own voice when that server is not running. */
+const TTS_URL = 'http://127.0.0.1:47653';
+// The local server only exists on this machine: skip it (and Chrome's local-network prompt) when hosted.
+const LOCAL_OK = location.protocol==='file:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+let serverDown = !LOCAL_OK, audio = null, narrationBroken = false;
+const wavCache = new Map();
+function fetchWav(text){
+  const key = plain(text);
+  if (!wavCache.has(key)){
+    const p = fetch(TTS_URL+'/speak?text='+encodeURIComponent(key))
+      .then(r => { if (!r.ok) throw new Error(r.status); return r.blob(); })
+      .then(b => URL.createObjectURL(b));
+    p.catch(()=>wavCache.delete(key));
+    wavCache.set(key, p);
+  }
+  return wavCache.get(key);
+}
+function prefetch(html){
+  const clip = (window.NARRATION||{})[plain(html)];
+  if (clip){ fetch('audio/'+clip).catch(()=>{}); return; }   // warm the HTTP cache
+  if (!serverDown && soundOn) fetchWav(html).catch(()=>{});
+}
+function stopSpeech(){
+  if (TTS) speechSynthesis.cancel();
+  if (audio){ audio.onended = audio.onerror = null; audio.pause(); audio = null; }
+}
+function sayBrowser(html, done){
+  if (!TTS) return false;
+  const u = new SpeechSynthesisUtterance(plain(html));
+  if (voice){ u.voice = voice; u.lang = voice.lang; }
+  u.rate = 0.95; u.onend = done; u.onerror = done;
+  speechSynthesis.speak(u);
+  return true;
+}
+function say(html, onDone){
+  const my = token;
+  const done = () => { if (my===token && onDone) onDone(); };
+  if (!soundOn) return false;
+  // 1. pre-rendered clip (audio/, made by build-audio.py): works anywhere, e.g. GitHub Pages
+  const clip = (window.NARRATION||{})[plain(html)];
+  if (clip){
+    stopSpeech();
+    const a = audio = new Audio('audio/'+clip);
+    a.onended = done;
+    a.onerror = () => { audio = null; narrationBroken = true; if (!sayLive(html, done)) done(); };
+    a.play().catch(() => a.onerror());
+    return true;
+  }
+  return sayLive(html, done);
+}
+/* 2. live local server (same engine as the Stop hook), 3. the browser's own voice */
+function sayLive(html, done0){
+  const my = token;
+  const done = () => { if (my===token && done0) done0(); };
+  if (serverDown) return sayBrowser(html, done);
+  fetchWav(html).then(url => {
+    if (my!==token || !soundOn) return;
+    stopSpeech();
+    audio = new Audio(url);
+    audio.onended = done;
+    audio.onerror = done;
+    audio.play().catch(()=>done());
+  }).catch(() => {
+    serverDown = true;               // local server not running: use the browser voice from now on
+    if (my===token && soundOn && !sayBrowser(html, done)) done();
+  });
+  return true;
+}
+function setSoundUI(){
+  $('snd').classList.toggle('muted', !soundOn);
+  $('snd').setAttribute('aria-pressed', String(soundOn));
+}
+
 const HINT = 'Tap the centre of the screen to see the code';
 const clearTimers = () => { timers.forEach(clearTimeout); timers.forEach(clearInterval); timers = []; };
 
@@ -385,7 +486,7 @@ function renderParagraph(s, idx){
 }
 
 function show(i, dir){
-  clearTimers();
+  clearTimers(); token++; stopSpeech();
   cur = Math.max(0, Math.min(S.length-1, i));
   history.replaceState(null,'','#'+(cur+1));
   const s = S[cur];
@@ -405,20 +506,33 @@ function show(i, dir){
 
   const start = 750; // text follows the title
   if (s.b){
-    // short text: bullet points appear one after another, then the code hint
-    const items = s.b.map(x=>`<li>${x}</li>`);
-    if (s.code) items.push(`<li class="hint">${HINT}</li>`);
+    // short text: bullet points appear one at a time; each is read aloud as it appears
+    const items = s.b.slice();
+    if (s.code) items.push(HINT);
+    const my = token;
     timers.push(setTimeout(()=>{
-      bodyEl.innerHTML = `<ul>${items.join('')}</ul>`;
-      [...bodyEl.querySelectorAll('li')].forEach((li,k)=> li.style.animationDelay = (k*0.55)+'s');
+      bodyEl.innerHTML = '<ul></ul>';
+      const ul = bodyEl.firstChild;
+      const step = k => {
+        if (my!==token || k>=items.length) return;
+        const li = document.createElement('li');
+        li.innerHTML = items[k];
+        if (s.code && k===items.length-1) li.className = 'hint';
+        li.style.animationDelay = '0s';
+        ul.appendChild(li);
+        if (k+1<items.length) prefetch(items[k+1]);
+        const next = () => timers.push(setTimeout(()=>step(k+1), 350));
+        if (!say(items[k], next)) timers.push(setTimeout(()=>step(k+1), 550));
+      };
+      step(0);
     }, start));
   } else {
     // long text: one paragraph at a time; cycle every 30 s if more than one
     frame = 0;
     timers.push(setTimeout(()=>{
-      renderParagraph(s, 0);
+      renderParagraph(s, 0); speakCurrent();
       if (s.p.length > 1){
-        timers.push(setInterval(()=>{ frame = (frame+1) % s.p.length; renderParagraph(s, frame); }, CYCLE_MS));
+        timers.push(setInterval(()=>{ frame = (frame+1) % s.p.length; renderParagraph(s, frame); stopSpeech(); speakCurrent(); }, CYCLE_MS));
       }
     }, start));
   }
@@ -431,6 +545,21 @@ function openCode(){
 }
 function closeCode(){ overlay.classList.remove('show'); codeOpen = false; }
 
+$('snd').addEventListener('click', e => {
+  e.stopPropagation();
+  soundOn = !soundOn;
+  try { localStorage.setItem('fbox-sound', soundOn?'on':'off'); } catch(err){}
+  setSoundUI();
+  if (!soundOn) stopSpeech();
+  else speakCurrent();
+});
+/* re-read what is currently on screen (used when sound is switched back on) */
+function speakCurrent(){
+  const s = S[cur];
+  if (s.b){ const lis=[...bodyEl.querySelectorAll('li')]; if (lis.length) say(lis[lis.length-1].textContent); }
+  else if (s.p && bodyEl.textContent) say(s.p[frame] + (frame===s.p.length-1 && s.code ? '. '+HINT : ''));
+}
+
 /* tap zones: left 30% = previous, centre 40% = code, right 30% = next */
 function onTap(x){
   const w = innerWidth;
@@ -438,7 +567,7 @@ function onTap(x){
   else if (x > w*0.7) show(cur+1);
   else codeOpen ? closeCode() : openCode();
 }
-addEventListener('click', e => onTap(e.clientX));
+addEventListener('click', e => { if (e.target.closest('#snd')) return; onTap(e.clientX); });
 addEventListener('keydown', e => {
   if (e.key==='ArrowRight'||e.key==='PageDown') show(cur+1);
   else if (e.key==='ArrowLeft'||e.key==='PageUp') show(cur-1);
@@ -447,6 +576,7 @@ addEventListener('keydown', e => {
 });
 /* swipe is deliberately not used: only taps change slides */
 
+setSoundUI();
 const startAt = parseInt(location.hash.slice(1),10);
 show(isNaN(startAt) ? 0 : startAt-1);
 </script>
