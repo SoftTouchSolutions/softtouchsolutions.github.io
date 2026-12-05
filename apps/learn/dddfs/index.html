@@ -124,7 +124,7 @@ span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 
 <tr><td style="text-align:left">True peak (4&times; oversampling)</td><td style="text-align:left">sample peak</td><td style="text-align:left">Reads lower than the real peak, by up to several dB on noisy material</td></tr>
 <tr><td style="text-align:left">Loudness range, Short-term, sample-rate checks</td><td style="text-align:left">left out</td><td style="text-align:left">Fewer slices to read</td></tr>
 </table>
-<p>Section 9 measures how far off these shortcuts are, against an independent implementation.</p>
+<p>Section 11 measures how far off these shortcuts are, against an independent implementation.</p>
 
 <h2>1. A five-minute primer on domain-driven design</h2>
 <ul>
@@ -136,10 +136,24 @@ span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 
 </ul>
 <p>The Elm architecture (MVU) fits: each slice is a <code>Model</code>, a <code>Msg</code>, and an <code>update</code> function that returns the new model plus <em>output events</em>. The shell is the only code that knows how one slice's output becomes another's input.</p>
 
-<h2>2. Setup</h2>
+<h2>2. Avalonia in five minutes</h2>
+<p>You do not need to know Avalonia first. It is a cross-platform .NET toolkit: you describe a tree of <em>controls</em>, and it lays them out and draws them, with a theme (here <code>FluentTheme</code>) for the look. These are all the controls this tutorial uses:</p>
+<table>
+<tr><th>Control</th><th style="text-align:left">What it is</th><th style="text-align:left">Used in</th></tr>
+<tr><td><code>Window</code> (FuncUI: <code>HostWindow</code>)</td><td style="text-align:left">the top-level frame</td><td style="text-align:left">section 3</td></tr>
+<tr><td><code>StackPanel</code></td><td style="text-align:left">lays children out in a line, vertical by default</td><td style="text-align:left">everywhere</td></tr>
+<tr><td><code>TextBlock</code></td><td style="text-align:left">read-only text: <code>text</code>, <code>fontSize</code>, <code>opacity</code></td><td style="text-align:left">everywhere</td></tr>
+<tr><td><code>Button</code></td><td style="text-align:left">something to click: <code>content</code>, <code>onClick</code></td><td style="text-align:left">section 8</td></tr>
+<tr><td><code>Border</code></td><td style="text-align:left">padding, rounded corners and a background around one child</td><td style="text-align:left">section 9</td></tr>
+</table>
+<p><b>Layout.</b> A container decides where its children go (<code>StackPanel</code> stacks them; <code>Grid</code> uses rows and columns; <code>Canvas</code> uses x, y). A control never positions itself, which is why a component can be reused anywhere.</p>
+<p><b>Binding versus a virtual tree.</b> Classic Avalonia (XAML with MVVM) <em>binds</em> a control property to a view-model property, and the view-model notifies the control when it changes. FuncUI has no bindings: a <code>view</code> function turns the current model into a virtual tree of controls, and FuncUI changes only what differs. The view is a pure function of the model, so it is tested like any function.</p>
+<p><b>Events and threads.</b> A control raises an event (a click); the handler only calls <code>dispatch</code> with a message, and <code>update</code> does the rest. Controls may only be touched on the UI thread; audio arrives on another thread, so the capture source only calls <code>dispatch</code> and Elmish brings the message to the program loop.</p>
+
+<h2>3. Setup</h2>
 <p>An F# project on .NET 11 with these packages: <span class="mono">Elmish 5.0.2</span>, <span class="mono">Avalonia 12.2.1</span>, <span class="mono">Avalonia.FuncUI 2.0.0</span>, and for tests <span class="mono">Expecto 10.2.3</span> with <span class="mono">YoloDev.Expecto.TestSdk</span>. Put the six source files below in the order shown (F# compiles files in order), and the test file in a second project that references the first.</p>
 
-<h2>3. The kernel: types that cannot hold nonsense</h2>
+<h2>4. The kernel: types that cannot hold nonsense</h2>
 <p>Three small ideas from the book. <b>Simple types with constraints:</b> <code>Energy</code> and <code>AudioChunk</code> have private constructors, so the only way to get one is through <code>create</code>, which checks the rules and returns a <code>Result</code>. <b>Errors as data:</b> <code>DomainError</code> lists what can go wrong. <b>A choice type:</b> <code>Level</code> is either <code>Silence</code> or a number.</p>
 <div class="fn">src/Kernel.fs</div><div class="hl"><pre><span></span><span class="k">namespace</span><span class="w"> </span><span class="n">Meter</span>
 
@@ -206,7 +220,7 @@ span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 
 
 <div class="box warn"><strong>A mistake worth knowing about.</strong> The first version of <code>Level.ofEnergy</code> used the standard's formula <code>-0.691 + 10&middot;log10(energy)</code>, and a stereo 1 kHz sine at -23 dBFS read -23.69. The tests caught it. The <code>-0.691</code> is there to cancel the +0.691 dB that the K-weighting filter adds at 1 kHz. Drop the filter and you must drop the constant. Constants in a formula belong to the model they came from.</div>
 
-<h2>4. Capture: the edge of the program</h2>
+<h2>5. Capture: the edge of the program</h2>
 <p>A <code>CaptureSource</code> is a function: give it a callback, it starts delivering audio and hands back something to dispose. Nothing else knows what a microphone is, so tests pass a fake. The slice validates each block and emits either <code>ChunkReady</code> or <code>Rejected</code>. A source that cannot start moves the model to <code>Failed</code>, with a retry. Elmish disposes the source by itself when the model leaves <code>Running</code>.</p>
 <div class="fn">src/Capture.fs</div><div class="hl"><pre><span></span><span class="k">namespace</span><span class="w"> </span><span class="n">Meter</span>
 
@@ -261,7 +275,9 @@ span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 
 </pre></div>
 
 
-<h2>5. Momentary: a pure workflow in a thin slice</h2>
+<div class="box"><strong>Avalonia in this section.</strong> Capture touches no control at all. The audio thread only calls <code>dispatch</code>; Elmish carries the message to the program loop, which is why a control is never touched from the wrong thread.</div>
+
+<h2>6. Momentary: a pure workflow in a thin slice</h2>
 <p>The workflow is one line of arithmetic: the energy of a block is the mean square of each channel, added up; the momentary loudness is the mean energy of the last four blocks. The slice announces each block's energy so that other slices can use it.</p>
 <div class="fn">src/Momentary.fs</div><div class="hl"><pre><span></span><span class="k">namespace</span><span class="w"> </span><span class="n">Meter</span>
 
@@ -292,7 +308,9 @@ span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 
 </pre></div>
 
 
-<h2>6. Integrated and Peak: two more slices, no dependency on each other</h2>
+<div class="box"><strong>Avalonia in this section.</strong> The readout is a <code>TextBlock</code> whose <code>text</code> comes from the model. There is no binding: the level goes into the model, <code>view</code> runs again, and FuncUI updates the one text that changed.</div>
+
+<h2>7. Integrated and Peak: two more slices, no dependency on each other</h2>
 <p>Integrated keeps three numbers (blocks seen, blocks kept, energy sum) instead of a list, so an hour of audio costs no more memory than a second. Only blocks above -70 LUFS count. Peak keeps one number.</p>
 <div class="fn">src/Integrated.fs</div><div class="hl"><pre><span></span><span class="k">namespace</span><span class="w"> </span><span class="n">Meter</span>
 
@@ -370,7 +388,9 @@ span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 
 
 <p>Look at what is <em>not</em> in these files: neither mentions Momentary or Capture. Each depends only on the kernel.</p>
 
-<h2>7. The shell: where slices meet</h2>
+<div class="box"><strong>Avalonia in this section.</strong> Nothing new in the control set: readouts are <code>TextBlock</code>s in a <code>StackPanel</code>. Notice how the same caption-and-value code is about to repeat; section 9 turns it into a component.</div>
+
+<h2>8. The shell: where slices meet</h2>
 <p>The shell's <code>update</code> runs one slice and then feeds the slice's output events through a small routing function that turns them into messages for other slices: a validated chunk goes to Momentary and Peak, a measured block goes to Integrated, a rejection becomes a status line. Adding a slice means adding a case to the routing; no slice changes.</p>
 <div class="fn">src/Shell.fs</div><div class="hl"><pre><span></span><span class="k">namespace</span><span class="w"> </span><span class="n">Meter</span>
 
@@ -451,9 +471,11 @@ span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 
 <span class="w">            </span><span class="nn">StackPanel</span><span class="p">.</span><span class="n">spacing</span><span class="w"> </span><span class="mi">6</span><span class="o">.</span><span class="mi">0</span>
 <span class="w">            </span><span class="nn">StackPanel</span><span class="p">.</span><span class="n">children</span><span class="w"> </span><span class="o">[</span>
 <span class="w">                </span><span class="nn">Button</span><span class="p">.</span><span class="n">create</span><span class="w"> </span><span class="o">[</span><span class="w"> </span><span class="nn">Button</span><span class="p">.</span><span class="n">content</span><span class="w"> </span><span class="n">label</span><span class="o">;</span><span class="w"> </span><span class="nn">Button</span><span class="p">.</span><span class="n">onClick</span><span class="w"> </span><span class="o">(</span><span class="k">fun</span><span class="w"> </span><span class="o">_</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">dispatch</span><span class="w"> </span><span class="o">(</span><span class="n">CaptureMsg</span><span class="w"> </span><span class="n">msg</span><span class="o">))</span><span class="w"> </span><span class="o">]</span>
-<span class="w">                </span><span class="nn">TextBlock</span><span class="p">.</span><span class="n">create</span><span class="w"> </span><span class="o">[</span><span class="w"> </span><span class="nn">TextBlock</span><span class="p">.</span><span class="n">text</span><span class="w"> </span><span class="o">$</span><span class="s">"MOMENTARY   {Level.show model.Momentary.Level}"</span><span class="w"> </span><span class="o">]</span>
-<span class="w">                </span><span class="nn">TextBlock</span><span class="p">.</span><span class="n">create</span><span class="w"> </span><span class="o">[</span><span class="w"> </span><span class="nn">TextBlock</span><span class="p">.</span><span class="n">text</span><span class="w"> </span><span class="o">$</span><span class="s">"INTEGRATED  {Level.show (Integrated.reading model.Integrated)}"</span><span class="w"> </span><span class="o">]</span>
-<span class="w">                </span><span class="nn">TextBlock</span><span class="p">.</span><span class="n">create</span><span class="w"> </span><span class="o">[</span><span class="w"> </span><span class="nn">TextBlock</span><span class="p">.</span><span class="n">text</span><span class="w"> </span><span class="o">$</span><span class="s">"PEAK        {Peak.show (Peak.reading model.Peak)}"</span><span class="w"> </span><span class="o">]</span>
+<span class="w">                </span><span class="nn">Ui</span><span class="p">.</span><span class="nn">Card</span><span class="p">.</span><span class="n">view</span><span class="w"> </span><span class="s">"LEVELS"</span><span class="w"> </span><span class="o">[</span>
+<span class="w">                    </span><span class="nn">Ui</span><span class="p">.</span><span class="nn">LevelReadout</span><span class="p">.</span><span class="n">view</span><span class="w"> </span><span class="s">"MOMENTARY"</span><span class="w"> </span><span class="n">model</span><span class="o">.</span><span class="n">Momentary</span><span class="o">.</span><span class="n">Level</span>
+<span class="w">                    </span><span class="nn">Ui</span><span class="p">.</span><span class="nn">LevelReadout</span><span class="p">.</span><span class="n">view</span><span class="w"> </span><span class="s">"INTEGRATED"</span><span class="w"> </span><span class="o">(</span><span class="nn">Integrated</span><span class="p">.</span><span class="n">reading</span><span class="w"> </span><span class="n">model</span><span class="o">.</span><span class="n">Integrated</span><span class="o">)</span>
+<span class="w">                </span><span class="o">]</span>
+<span class="w">                </span><span class="nn">Ui</span><span class="p">.</span><span class="nn">Card</span><span class="p">.</span><span class="n">view</span><span class="w"> </span><span class="s">"PEAK"</span><span class="w"> </span><span class="o">[</span><span class="w"> </span><span class="nn">Ui</span><span class="p">.</span><span class="nn">MeasureReadout</span><span class="p">.</span><span class="n">view</span><span class="w"> </span><span class="s">"PEAK"</span><span class="w"> </span><span class="s">"dBFS"</span><span class="w"> </span><span class="o">(</span><span class="nn">Peak</span><span class="p">.</span><span class="n">reading</span><span class="w"> </span><span class="n">model</span><span class="o">.</span><span class="n">Peak</span><span class="o">)</span><span class="w"> </span><span class="o">]</span>
 <span class="w">                </span><span class="nn">TextBlock</span><span class="p">.</span><span class="n">create</span><span class="w"> </span><span class="o">[</span><span class="w"> </span><span class="nn">TextBlock</span><span class="p">.</span><span class="n">text</span><span class="w"> </span><span class="n">model</span><span class="o">.</span><span class="n">Status</span><span class="w"> </span><span class="o">]</span>
 <span class="w">            </span><span class="o">]</span>
 <span class="w">        </span><span class="o">]</span>
@@ -461,7 +483,83 @@ span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 
 </pre></div>
 
 
-<h2>8. Tests: how we know it works</h2>
+
+<h2>9. Reusable components from the domain</h2>
+<p>The shell would repeat "a caption, then a number" for every reading, with the formatting spread through the view. The idea of a <em>readout</em> would be nowhere in the code. Give it a name, in the language of the domain: a <em>readout</em> shows a measurement under a caption, a <em>level</em> reads "-23.0 LUFS" or "Silence" or "-", a <em>measure</em> is a number with a unit. A component takes domain values, not strings and font sizes, so a caller cannot format a level the wrong way.</p>
+<p>The test came first: it names <code>Readout</code>, <code>LevelReadout</code>, <code>MeasureReadout</code> and <code>Card</code>, and checks that the shell's view no longer builds readout text by hand. It does not compile until these exist.</p>
+<div class="fn">src/Ui.fs</div><div class="hl"><pre><span></span><span class="k">namespace</span><span class="w"> </span><span class="n">Meter</span>
+
+<span class="k">open</span><span class="w"> </span><span class="nn">Avalonia.Controls</span>
+<span class="k">open</span><span class="w"> </span><span class="nn">Avalonia.FuncUI.DSL</span>
+<span class="k">open</span><span class="w"> </span><span class="nn">Avalonia.FuncUI.Types</span>
+
+<span class="sd">/// Reusable pieces of the window, named in the domain's language. Each is a plain function that returns a view.</span>
+<span class="k">module</span><span class="w"> </span><span class="nn">Ui</span><span class="w"> </span><span class="o">=</span>
+<span class="w">    </span><span class="sd">/// A caption above a value. The one place that decides how a reading looks.</span>
+<span class="w">    </span><span class="k">module</span><span class="w"> </span><span class="nn">Readout</span><span class="w"> </span><span class="o">=</span>
+<span class="w">        </span><span class="k">let</span><span class="w"> </span><span class="nv">view</span><span class="w"> </span><span class="o">(</span><span class="n">caption</span><span class="o">:</span><span class="w"> </span><span class="kt">string</span><span class="o">)</span><span class="w"> </span><span class="o">(</span><span class="n">value</span><span class="o">:</span><span class="w"> </span><span class="kt">string</span><span class="o">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">IView</span><span class="w"> </span><span class="o">=</span>
+<span class="w">            </span><span class="nn">StackPanel</span><span class="p">.</span><span class="n">create</span><span class="w"> </span><span class="o">[</span>
+<span class="w">                </span><span class="nn">StackPanel</span><span class="p">.</span><span class="n">children</span><span class="w"> </span><span class="o">[</span>
+<span class="w">                    </span><span class="nn">TextBlock</span><span class="p">.</span><span class="n">create</span><span class="w"> </span><span class="o">[</span><span class="w"> </span><span class="nn">TextBlock</span><span class="p">.</span><span class="n">text</span><span class="w"> </span><span class="n">caption</span><span class="o">;</span><span class="w"> </span><span class="nn">TextBlock</span><span class="p">.</span><span class="n">opacity</span><span class="w"> </span><span class="mi">0</span><span class="o">.</span><span class="mi">7</span><span class="w"> </span><span class="o">]</span>
+<span class="w">                    </span><span class="nn">TextBlock</span><span class="p">.</span><span class="n">create</span><span class="w"> </span><span class="o">[</span><span class="w"> </span><span class="nn">TextBlock</span><span class="p">.</span><span class="n">fontSize</span><span class="w"> </span><span class="mi">24</span><span class="o">.</span><span class="mi">0</span><span class="o">;</span><span class="w"> </span><span class="nn">TextBlock</span><span class="p">.</span><span class="n">text</span><span class="w"> </span><span class="n">value</span><span class="w"> </span><span class="o">]</span>
+<span class="w">                </span><span class="o">]</span>
+<span class="w">            </span><span class="o">]</span>
+<span class="w">            </span><span class="o">:&gt;</span><span class="w"> </span><span class="n">IView</span>
+
+<span class="w">    </span><span class="sd">/// A Readout that takes a loudness, not a string.</span>
+<span class="w">    </span><span class="k">module</span><span class="w"> </span><span class="nn">LevelReadout</span><span class="w"> </span><span class="o">=</span>
+<span class="w">        </span><span class="k">let</span><span class="w"> </span><span class="nv">view</span><span class="w"> </span><span class="o">(</span><span class="n">caption</span><span class="o">:</span><span class="w"> </span><span class="kt">string</span><span class="o">)</span><span class="w"> </span><span class="o">(</span><span class="n">level</span><span class="o">:</span><span class="w"> </span><span class="n">Level</span><span class="w"> </span><span class="n">option</span><span class="o">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">IView</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nn">Readout</span><span class="p">.</span><span class="n">view</span><span class="w"> </span><span class="n">caption</span><span class="w"> </span><span class="o">(</span><span class="nn">Level</span><span class="p">.</span><span class="n">show</span><span class="w"> </span><span class="n">level</span><span class="o">)</span>
+
+<span class="w">    </span><span class="sd">/// A Readout for a number with a unit (here dBTP).</span>
+<span class="w">    </span><span class="k">module</span><span class="w"> </span><span class="nn">MeasureReadout</span><span class="w"> </span><span class="o">=</span>
+<span class="w">        </span><span class="k">let</span><span class="w"> </span><span class="nv">view</span><span class="w"> </span><span class="o">(</span><span class="n">caption</span><span class="o">:</span><span class="w"> </span><span class="kt">string</span><span class="o">)</span><span class="w"> </span><span class="o">(</span><span class="kt">unit</span><span class="o">:</span><span class="w"> </span><span class="kt">string</span><span class="o">)</span><span class="w"> </span><span class="o">(</span><span class="n">value</span><span class="o">:</span><span class="w"> </span><span class="kt">float</span><span class="w"> </span><span class="n">option</span><span class="o">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">IView</span><span class="w"> </span><span class="o">=</span>
+<span class="w">            </span><span class="nn">Readout</span><span class="p">.</span><span class="n">view</span><span class="w"> </span><span class="n">caption</span><span class="w"> </span><span class="o">(</span><span class="k">match</span><span class="w"> </span><span class="n">value</span><span class="w"> </span><span class="k">with</span><span class="w"> </span><span class="n">None</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="s">"-"</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="n">Some</span><span class="w"> </span><span class="n">v</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">sprintf</span><span class="w"> </span><span class="s">"%.1f %s"</span><span class="w"> </span><span class="n">v</span><span class="w"> </span><span class="kt">unit</span><span class="o">)</span>
+
+<span class="w">    </span><span class="sd">/// A titled panel that groups related views.</span>
+<span class="w">    </span><span class="k">module</span><span class="w"> </span><span class="nn">Card</span><span class="w"> </span><span class="o">=</span>
+<span class="w">        </span><span class="k">let</span><span class="w"> </span><span class="nv">view</span><span class="w"> </span><span class="o">(</span><span class="n">title</span><span class="o">:</span><span class="w"> </span><span class="kt">string</span><span class="o">)</span><span class="w"> </span><span class="o">(</span><span class="n">children</span><span class="o">:</span><span class="w"> </span><span class="n">IView</span><span class="w"> </span><span class="kt">list</span><span class="o">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">IView</span><span class="w"> </span><span class="o">=</span>
+<span class="w">            </span><span class="nn">Border</span><span class="p">.</span><span class="n">create</span><span class="w"> </span><span class="o">[</span>
+<span class="w">                </span><span class="nn">Border</span><span class="p">.</span><span class="n">padding</span><span class="w"> </span><span class="mi">8</span><span class="o">.</span><span class="mi">0</span>
+<span class="w">                </span><span class="nn">Border</span><span class="p">.</span><span class="n">cornerRadius</span><span class="w"> </span><span class="mi">6</span><span class="o">.</span><span class="mi">0</span>
+<span class="w">                </span><span class="nn">Border</span><span class="p">.</span><span class="n">background</span><span class="w"> </span><span class="s">"#1a2238"</span>
+<span class="w">                </span><span class="nn">Border</span><span class="p">.</span><span class="n">child</span><span class="w"> </span><span class="o">(</span>
+<span class="w">                    </span><span class="nn">StackPanel</span><span class="p">.</span><span class="n">create</span><span class="w"> </span><span class="o">[</span>
+<span class="w">                        </span><span class="nn">StackPanel</span><span class="p">.</span><span class="n">spacing</span><span class="w"> </span><span class="mi">6</span><span class="o">.</span><span class="mi">0</span>
+<span class="w">                        </span><span class="nn">StackPanel</span><span class="p">.</span><span class="n">children</span><span class="w"> </span><span class="o">(</span><span class="nn">TextBlock</span><span class="p">.</span><span class="n">create</span><span class="w"> </span><span class="o">[</span><span class="w"> </span><span class="nn">TextBlock</span><span class="p">.</span><span class="n">text</span><span class="w"> </span><span class="n">title</span><span class="o">;</span><span class="w"> </span><span class="nn">TextBlock</span><span class="p">.</span><span class="n">fontSize</span><span class="w"> </span><span class="mi">12</span><span class="o">.</span><span class="mi">0</span><span class="w"> </span><span class="o">]</span><span class="w"> </span><span class="o">:&gt;</span><span class="w"> </span><span class="n">IView</span><span class="w"> </span><span class="o">::</span><span class="w"> </span><span class="n">children</span><span class="o">)</span>
+<span class="w">                    </span><span class="o">]</span>
+<span class="w">                </span><span class="o">)</span>
+<span class="w">            </span><span class="o">]</span>
+<span class="w">            </span><span class="o">:&gt;</span><span class="w"> </span><span class="n">IView</span>
+</pre></div>
+
+<p><code>Readout.view</code> is the one place that decides how a reading looks (dim caption, large value). <code>LevelReadout</code> and <code>MeasureReadout</code> are built on it and take domain values. <code>Card</code> takes a title and a <em>list of views</em> and wraps them in a <code>Border</code>; it neither knows nor cares what is inside. A component here is an ordinary function that returns an <code>IView</code>, not a class with a separate file and registered properties as in XAML.</p>
+<p>The shell's view now only says which readouts exist and how they are grouped:</p>
+<div class="fn">src/Shell.fs</div><div class="hl"><pre><span></span><span class="w">    </span><span class="k">let</span><span class="w"> </span><span class="nv">view</span><span class="w"> </span><span class="o">(</span><span class="n">model</span><span class="o">:</span><span class="w"> </span><span class="n">Model</span><span class="o">)</span><span class="w"> </span><span class="o">(</span><span class="n">dispatch</span><span class="o">:</span><span class="w"> </span><span class="n">Msg</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="kt">unit</span><span class="o">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">IView</span><span class="w"> </span><span class="o">=</span>
+<span class="w">        </span><span class="k">let</span><span class="w"> </span><span class="nv">label</span><span class="o">,</span><span class="w"> </span><span class="n">msg</span><span class="w"> </span><span class="o">=</span>
+<span class="w">            </span><span class="k">match</span><span class="w"> </span><span class="n">model</span><span class="o">.</span><span class="n">Capture</span><span class="w"> </span><span class="k">with</span>
+<span class="w">            </span><span class="o">|</span><span class="w"> </span><span class="nn">Capture</span><span class="p">.</span><span class="n">Running</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="s">"Stop"</span><span class="o">,</span><span class="w"> </span><span class="nn">Capture</span><span class="p">.</span><span class="n">Stop</span>
+<span class="w">            </span><span class="o">|</span><span class="w"> </span><span class="nn">Capture</span><span class="p">.</span><span class="n">Failed</span><span class="w"> </span><span class="o">_</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="s">"Retry"</span><span class="o">,</span><span class="w"> </span><span class="nn">Capture</span><span class="p">.</span><span class="n">Start</span>
+<span class="w">            </span><span class="o">|</span><span class="w"> </span><span class="nn">Capture</span><span class="p">.</span><span class="n">Idle</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="s">"Start"</span><span class="o">,</span><span class="w"> </span><span class="nn">Capture</span><span class="p">.</span><span class="n">Start</span>
+<span class="w">        </span><span class="nn">StackPanel</span><span class="p">.</span><span class="n">create</span><span class="w"> </span><span class="o">[</span>
+<span class="w">            </span><span class="nn">StackPanel</span><span class="p">.</span><span class="n">margin</span><span class="w"> </span><span class="mi">16</span><span class="o">.</span><span class="mi">0</span>
+<span class="w">            </span><span class="nn">StackPanel</span><span class="p">.</span><span class="n">spacing</span><span class="w"> </span><span class="mi">6</span><span class="o">.</span><span class="mi">0</span>
+<span class="w">            </span><span class="nn">StackPanel</span><span class="p">.</span><span class="n">children</span><span class="w"> </span><span class="o">[</span>
+<span class="w">                </span><span class="nn">Button</span><span class="p">.</span><span class="n">create</span><span class="w"> </span><span class="o">[</span><span class="w"> </span><span class="nn">Button</span><span class="p">.</span><span class="n">content</span><span class="w"> </span><span class="n">label</span><span class="o">;</span><span class="w"> </span><span class="nn">Button</span><span class="p">.</span><span class="n">onClick</span><span class="w"> </span><span class="o">(</span><span class="k">fun</span><span class="w"> </span><span class="o">_</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">dispatch</span><span class="w"> </span><span class="o">(</span><span class="n">CaptureMsg</span><span class="w"> </span><span class="n">msg</span><span class="o">))</span><span class="w"> </span><span class="o">]</span>
+<span class="w">                </span><span class="nn">Ui</span><span class="p">.</span><span class="nn">Card</span><span class="p">.</span><span class="n">view</span><span class="w"> </span><span class="s">"LEVELS"</span><span class="w"> </span><span class="o">[</span>
+<span class="w">                    </span><span class="nn">Ui</span><span class="p">.</span><span class="nn">LevelReadout</span><span class="p">.</span><span class="n">view</span><span class="w"> </span><span class="s">"MOMENTARY"</span><span class="w"> </span><span class="n">model</span><span class="o">.</span><span class="n">Momentary</span><span class="o">.</span><span class="n">Level</span>
+<span class="w">                    </span><span class="nn">Ui</span><span class="p">.</span><span class="nn">LevelReadout</span><span class="p">.</span><span class="n">view</span><span class="w"> </span><span class="s">"INTEGRATED"</span><span class="w"> </span><span class="o">(</span><span class="nn">Integrated</span><span class="p">.</span><span class="n">reading</span><span class="w"> </span><span class="n">model</span><span class="o">.</span><span class="n">Integrated</span><span class="o">)</span>
+<span class="w">                </span><span class="o">]</span>
+<span class="w">                </span><span class="nn">Ui</span><span class="p">.</span><span class="nn">Card</span><span class="p">.</span><span class="n">view</span><span class="w"> </span><span class="s">"PEAK"</span><span class="w"> </span><span class="o">[</span><span class="w"> </span><span class="nn">Ui</span><span class="p">.</span><span class="nn">MeasureReadout</span><span class="p">.</span><span class="n">view</span><span class="w"> </span><span class="s">"PEAK"</span><span class="w"> </span><span class="s">"dBFS"</span><span class="w"> </span><span class="o">(</span><span class="nn">Peak</span><span class="p">.</span><span class="n">reading</span><span class="w"> </span><span class="n">model</span><span class="o">.</span><span class="n">Peak</span><span class="o">)</span><span class="w"> </span><span class="o">]</span>
+<span class="w">                </span><span class="nn">TextBlock</span><span class="p">.</span><span class="n">create</span><span class="w"> </span><span class="o">[</span><span class="w"> </span><span class="nn">TextBlock</span><span class="p">.</span><span class="n">text</span><span class="w"> </span><span class="n">model</span><span class="o">.</span><span class="n">Status</span><span class="w"> </span><span class="o">]</span>
+<span class="w">            </span><span class="o">]</span>
+<span class="w">        </span><span class="o">]</span>
+<span class="w">        </span><span class="o">:&gt;</span><span class="w"> </span><span class="n">IView</span>
+</pre></div>
+
+<p>Change the card colour in one place and every card changes; move a readout to another card and no other code notices.</p>
+<div class="box"><strong>Avalonia in this section.</strong> <code>Border</code> (padding, <code>cornerRadius</code>, <code>background</code>, exactly one <code>child</code>) is the first control used as a frame rather than for content. <code>StackPanel.children</code> takes a list, so a card can hold any number of views. Because a FuncUI view is just an <code>IView</code> value, you can pass it, store it in a list and return it from a function like any other value.</div>
+
+<h2>10. Tests: how we know it works</h2>
 <p>The closed-form check uses a property of loudness maths: a sine of peak <code>p</code> dBFS on channels with total weight <code>W</code> reads <code>p + 10&middot;log10(W/2)</code>, so a stereo sine at -23 dBFS reads -23 and the same sine on one channel reads -26. The sine is generated as 100 ms blocks of 4800 samples (ten whole periods of 1 kHz), so every block is identical and the expected answer is exact.</p>
 <div class="fn">tests/Tests.fs</div><div class="hl"><pre><span></span><span class="k">module</span><span class="w"> </span><span class="nn">Meter.Tests.Tests</span>
 
@@ -582,12 +680,25 @@ span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 
 <span class="w">            </span><span class="k">let</span><span class="w"> </span><span class="nv">m</span><span class="o">,</span><span class="w"> </span><span class="o">_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nn">Shell</span><span class="p">.</span><span class="n">init</span><span class="w"> </span><span class="bp">()</span>
 <span class="w">            </span><span class="nn">Expect</span><span class="p">.</span><span class="n">isNotNull</span><span class="w"> </span><span class="o">(</span><span class="n">box</span><span class="w"> </span><span class="o">(</span><span class="nn">Shell</span><span class="p">.</span><span class="n">view</span><span class="w"> </span><span class="n">m</span><span class="w"> </span><span class="n">ignore</span><span class="o">))</span><span class="w"> </span><span class="s">"view"</span>
 <span class="w">        </span><span class="o">}</span>
+
+<span class="w">        </span><span class="n">test</span><span class="w"> </span><span class="s">"Ui: a Readout is a stack, a Card is a border, and levels read in the domain's words"</span><span class="w"> </span><span class="o">{</span>
+<span class="w">            </span><span class="nn">Expect</span><span class="p">.</span><span class="n">equal</span><span class="w"> </span><span class="o">(</span><span class="nn">Ui</span><span class="p">.</span><span class="nn">Readout</span><span class="p">.</span><span class="n">view</span><span class="w"> </span><span class="s">"A"</span><span class="w"> </span><span class="s">"1"</span><span class="o">).</span><span class="n">ViewType</span><span class="w"> </span><span class="n">typeof</span><span class="o">&lt;</span><span class="nn">Avalonia</span><span class="p">.</span><span class="nn">Controls</span><span class="p">.</span><span class="n">StackPanel</span><span class="o">&gt;</span><span class="w"> </span><span class="s">"readout"</span>
+<span class="w">            </span><span class="nn">Expect</span><span class="p">.</span><span class="n">equal</span><span class="w"> </span><span class="o">(</span><span class="nn">Ui</span><span class="p">.</span><span class="nn">Card</span><span class="p">.</span><span class="n">view</span><span class="w"> </span><span class="s">"T"</span><span class="w"> </span><span class="o">[</span><span class="w"> </span><span class="nn">Ui</span><span class="p">.</span><span class="nn">Readout</span><span class="p">.</span><span class="n">view</span><span class="w"> </span><span class="s">"A"</span><span class="w"> </span><span class="s">"1"</span><span class="w"> </span><span class="o">]).</span><span class="n">ViewType</span><span class="w"> </span><span class="n">typeof</span><span class="o">&lt;</span><span class="nn">Avalonia</span><span class="p">.</span><span class="nn">Controls</span><span class="p">.</span><span class="n">Border</span><span class="o">&gt;</span><span class="w"> </span><span class="s">"card"</span>
+<span class="w">            </span><span class="nn">Expect</span><span class="p">.</span><span class="n">equal</span><span class="w"> </span><span class="o">(</span><span class="nn">Ui</span><span class="p">.</span><span class="nn">LevelReadout</span><span class="p">.</span><span class="n">view</span><span class="w"> </span><span class="s">"M"</span><span class="w"> </span><span class="n">None</span><span class="o">).</span><span class="n">ViewType</span><span class="w"> </span><span class="n">typeof</span><span class="o">&lt;</span><span class="nn">Avalonia</span><span class="p">.</span><span class="nn">Controls</span><span class="p">.</span><span class="n">StackPanel</span><span class="o">&gt;</span><span class="w"> </span><span class="s">"level"</span>
+<span class="w">            </span><span class="nn">Expect</span><span class="p">.</span><span class="n">equal</span><span class="w"> </span><span class="o">(</span><span class="nn">Ui</span><span class="p">.</span><span class="nn">MeasureReadout</span><span class="p">.</span><span class="n">view</span><span class="w"> </span><span class="s">"P"</span><span class="w"> </span><span class="s">"dBTP"</span><span class="w"> </span><span class="o">(</span><span class="n">Some</span><span class="w"> </span><span class="o">-</span><span class="mi">1</span><span class="o">.</span><span class="mi">0</span><span class="o">)).</span><span class="n">ViewType</span><span class="w"> </span><span class="n">typeof</span><span class="o">&lt;</span><span class="nn">Avalonia</span><span class="p">.</span><span class="nn">Controls</span><span class="p">.</span><span class="n">StackPanel</span><span class="o">&gt;</span><span class="w"> </span><span class="s">"measure"</span>
+<span class="w">        </span><span class="o">}</span>
+
+<span class="w">        </span><span class="n">test</span><span class="w"> </span><span class="s">"Shell.view uses the shared components, not raw TextBlocks for readouts"</span><span class="w"> </span><span class="o">{</span>
+<span class="w">            </span><span class="k">let</span><span class="w"> </span><span class="nv">src</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nn">File</span><span class="p">.</span><span class="n">ReadAllText</span><span class="o">(</span><span class="nn">Path</span><span class="p">.</span><span class="n">Combine</span><span class="o">(__</span><span class="n">SOURCE_DIRECTORY__</span><span class="o">,</span><span class="w"> </span><span class="s">".."</span><span class="o">,</span><span class="w"> </span><span class="s">"src"</span><span class="o">,</span><span class="w"> </span><span class="s">"Shell.fs"</span><span class="o">))</span>
+<span class="w">            </span><span class="k">let</span><span class="w"> </span><span class="nv">view</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">src</span><span class="o">.</span><span class="n">Substring</span><span class="o">(</span><span class="n">src</span><span class="o">.</span><span class="n">IndexOf</span><span class="w"> </span><span class="s">"let view"</span><span class="o">)</span>
+<span class="w">            </span><span class="nn">Expect</span><span class="p">.</span><span class="n">isFalse</span><span class="w"> </span><span class="o">(</span><span class="n">view</span><span class="o">.</span><span class="n">Contains</span><span class="w"> </span><span class="s">"MOMENTARY   {"</span><span class="o">)</span><span class="w"> </span><span class="s">"no hand-built readout text"</span>
+<span class="w">        </span><span class="o">}</span>
 <span class="w">    </span><span class="o">]</span>
 </pre></div>
 
-<div class="box ok"><strong>Result:</strong> 12 tests, 12 passed. (The comparison in section 9 came from a separate one-off run of the same code against ffmpeg; it is not part of these 12.) These tests were written after the code in this short version, so unlike the full tutorial there was no step where each one was watched failing first. The only failure that occurred was the -0.691 error above.</div>
+<div class="box ok"><strong>Result:</strong> 15 tests, 15 passed. (The comparison in section 11 came from a separate one-off run of the same code against ffmpeg; it is not part of these 15.) These tests were written after the code in this short version, so unlike the full tutorial there was no step where each one was watched failing first. The only failure that occurred was the -0.691 error above.</div>
 
-<h2>9. How wrong is the approximation?</h2>
+<h2>11. How wrong is the approximation?</h2>
 <p>We ran the same shell code, and ffmpeg's <code>ebur128</code> filter (an independent implementation of BS.1770), over six 10-second stereo signals, and compared Integrated loudness and peak. Both read the same 16-bit WAV samples.</p>
 <table>
 <tr><th rowspan="2">Signal</th><th colspan="3">Integrated (LUFS)</th><th colspan="3">Peak (dBFS)</th></tr>
@@ -608,14 +719,14 @@ span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 
 </ul>
 <p>Rule of thumb: good to about 1 LU for speech and music, and for a quick look; <strong>not</strong> good enough for delivering to a loudness specification (the usual target tolerance is 0.5 LU), and the peak should not be trusted for clipping decisions.</p>
 
-<h2>10. What was not checked</h2>
+<h2>12. What was not checked</h2>
 <ul>
 <li>The window itself was compiled (the shell's view builds without the Avalonia runtime) but not opened and clicked.</li>
 <li>No live microphone source is included; the capture slice is tested with fake sources only.</li>
 <li>Only Linux, with ffmpeg as the independent reference.</li>
 </ul>
 
-<h2>11. Exercises, and the next step</h2>
+<h2>13. Exercises, and the next step</h2>
 <ol>
 <li>Add the second gate to Integrated. Which of the existing tests needs a companion that fails without it?</li>
 <li>Replace <code>Peak</code> with a version that remembers the last chunk's final sample and checks the midpoint between samples (a crude two-times oversampling). How close does it get on the 12 kHz case?</li>
