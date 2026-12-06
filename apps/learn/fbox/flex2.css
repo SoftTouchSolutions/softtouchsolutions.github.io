@@ -1,0 +1,35 @@
+
+
+.test {
+  min-height: 100vh;
+  background-color: #333;
+}
+.test h1 {
+  color: yellow;
+  font-size: 1.5rem;
+  text-align: center;
+}
+
+.flex-container {
+  display: flex;
+  background-color: yellow;
+}
+
+.flex-item {
+  width: 200px;
+  margin: 10px;
+  border: 1px solid #333;
+  background-color: #dfdfdf;
+}
+
+.flex-item-1 {
+  min-height: 100px;
+}
+
+.flex-item-2 {
+  min-height: 200px;
+}
+
+.flex-item-3 {
+  min-height: 300px;
+}

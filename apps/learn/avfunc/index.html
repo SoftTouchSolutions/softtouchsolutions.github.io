@@ -1,0 +1,1251 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Avalonia FuncUI Layout</title>
+<style>
+  :root{
+    --bg:#0b1220; --panel:#111a2e; --text:#f4f7fb; --muted:#9fb0cc;
+    --accent:#facc15; --main:#34d399; --cross:#60a5fa;
+    --c1:#f472b6; --c2:#fb923c; --c3:#a78bfa; --c4:#22d3ee; --c5:#a3e635; --c6:#f87171;
+    --fs: clamp(18px, 3.3vmin, 40px);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{touch-action:pan-y;height:100%;background:var(--bg);color:var(--text);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;
+    -webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+  #app{position:fixed;inset:0;display:grid;
+    grid-template-columns:1fr 1fr;grid-template-rows:100%}
+  @media (orientation:portrait){
+    #app{grid-template-columns:100%;grid-template-rows:46% 54%}
+  }
+
+  /* ---------- image / visual pane ---------- */
+  #visual{display:flex;align-items:center;justify-content:center;padding:5vmin;
+    background:radial-gradient(circle at 30% 30%,#16233f,#0b1220 70%)}
+  #stage{position:relative;width:100%;height:min(100%,62vmin);transition:opacity .35s,transform .35s}
+  #stage.out{opacity:0;transform:scale(.96)}
+  .flex{display:flex;width:100%;height:100%;border:2px dashed #3b4b6b;border-radius:14px;
+    padding:6px;background:rgba(255,255,255,.03)}
+  .flex > .it{display:flex;align-items:center;justify-content:center;border-radius:10px;
+    font-weight:800;font-size:clamp(18px,4.5vmin,44px);color:#0b1220;
+    min-width:0;min-height:44px;box-shadow:0 2px 0 rgba(0,0,0,.25)}
+  .it:nth-child(6n+1){background:var(--c1)} .it:nth-child(6n+2){background:var(--c2)}
+  .it:nth-child(6n+3){background:var(--c3)} .it:nth-child(6n+4){background:var(--c4)}
+  .it:nth-child(6n+5){background:var(--c5)} .it:nth-child(6n+6){background:var(--c6)}
+  .tag{position:absolute;left:0;right:0;bottom:-3.4vmin;text-align:center;
+    color:var(--muted);font-size:clamp(13px,2.2vmin,22px);font-family:ui-monospace,Menlo,Consolas,monospace}
+  /* axis arrows */
+  .ax{position:absolute;pointer-events:none;font-weight:700;font-size:clamp(12px,2.2vmin,22px)}
+  .ax i{position:absolute;display:block}
+  .ax.h{height:0}
+  .ax.m{color:var(--main)} .ax.c{color:var(--cross)}
+  .ax.m i{background:var(--main)} .ax.c i{background:var(--cross)}
+  .ax.h i{left:0;right:0;height:4px;top:-2px}
+  .ax.v i{top:0;bottom:0;width:4px;left:-2px}
+  .ax i::after{content:"";position:absolute;border:8px solid transparent}
+  .ax.m i::after{border-left-color:var(--main)} .ax.c i::after{border-left-color:var(--cross)}
+  .ax.h.fwd i::after{right:-6px;top:-6px}
+  .ax.h.rev i::after{left:-6px;top:-6px;transform:rotate(180deg)}
+  .ax.v.fwd i::after{bottom:-6px;left:-6px;transform:rotate(90deg)}
+  .ax.v.rev i::after{top:-6px;left:-6px;transform:rotate(-90deg)}
+  .ax span{position:absolute;white-space:nowrap}
+
+  /* ---------- text pane ---------- */
+  #textpane{position:relative;display:flex;flex-direction:column;justify-content:center;
+    padding:5vmin 5vmin 7vmin;overflow:hidden;background:var(--bg)}
+  #title{font-size:calc(var(--fs)*1.45);line-height:1.12;font-weight:800;color:var(--accent);
+    margin-bottom:2.6vmin;letter-spacing:-.01em}
+  #title.fly{animation:fly .7s cubic-bezier(.2,.9,.2,1) both}
+  @keyframes fly{from{transform:translateX(110vw);opacity:0}to{transform:none;opacity:1}}
+  #body{font-size:var(--fs);line-height:1.38;overflow:auto}
+  #body p{animation:rise .6s ease both}
+  #body ul{list-style:none}
+  #body li{position:relative;padding-left:1.3em;margin-bottom:.7em;opacity:0;
+    animation:rise .55s ease forwards}
+  #body li::before{content:"";position:absolute;left:0;top:.5em;width:.55em;height:.55em;
+    border-radius:50%;background:var(--accent)}
+  @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+  #body code,#title code{font-family:ui-monospace,Menlo,Consolas,monospace;
+    background:#1c2946;color:#7dd3fc;padding:.05em .35em;border-radius:6px;font-size:.92em}
+  .hint{display:block;margin-top:.9em;color:var(--accent);font-weight:700;
+    animation:pulse 1.8s ease-in-out infinite}
+  li.hint{list-style:none}
+  li.hint::before{background:transparent!important;content:"👆"!important;width:auto!important;height:auto!important;top:0!important;border-radius:0!important}
+  @keyframes pulse{50%{opacity:.55}}
+  #dots{position:absolute;left:5vmin;right:5vmin;bottom:2.2vmin;display:flex;justify-content:space-between;
+    color:var(--muted);font-size:clamp(12px,2vmin,18px)}
+  #bar{position:absolute;left:0;bottom:0;height:4px;background:var(--accent);transition:width .4s}
+  #para-dots{display:flex;gap:6px;align-items:center}
+  #para-dots b{width:9px;height:9px;border-radius:50%;background:#2a3857}
+  #para-dots b.on{background:var(--accent)}
+
+  /* ---------- code overlay ---------- */
+  #overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+    background:rgba(0,0,0,.8);opacity:0;visibility:hidden;
+    transition:opacity .3s,visibility 0s .3s}
+  #overlay.show{opacity:1;visibility:visible;transition:opacity .3s}
+  #codebox{width:min(92vw,820px);max-height:88vh;overflow:auto;background:#0d1117;
+    border:1px solid #30363d;border-radius:16px;padding:3.5vmin 4vmin;
+    transform:scale(.05);opacity:0;transform-origin:50% 50%;
+    transition:transform .35s cubic-bezier(.2,.9,.25,1.1),opacity .3s}
+  #overlay.show #codebox{transform:scale(1);opacity:1}
+  #codehead{color:#8b949e;font:600 clamp(12px,2vmin,18px) system-ui;margin-bottom:1.6vmin;
+    display:flex;justify-content:space-between}
+  pre{font:500 clamp(16px,3.1vmin,30px)/1.55 ui-monospace,"Cascadia Code",Menlo,Consolas,monospace;
+    color:#e6edf3;white-space:pre;tab-size:2}
+  .cm{color:#8b949e;font-style:italic} .sel{color:#7ee787} .cls{color:#79c0ff}
+  .pr{color:#79c0ff} .vl{color:#ffa657} .pu{color:#c9d1d9} .kw{color:#ff7b72}
+  #snd{position:fixed;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));
+    z-index:30;width:clamp(44px,7vmin,64px);height:clamp(44px,7vmin,64px);border-radius:50%;
+    border:1px solid #3b4b6b;background:rgba(11,18,32,.75);color:var(--text);cursor:pointer;
+    display:flex;align-items:center;justify-content:center;backdrop-filter:blur(6px)}
+  #snd svg{width:58%;height:58%}
+  #snd .off{display:none} #snd.muted .on{display:none} #snd.muted .off{display:block}
+  #snd.muted{color:var(--muted)}
+  #nav{position:fixed;inset:0;display:grid;grid-template-columns:30% 40% 30%;pointer-events:none}
+  #flash{position:fixed;top:50%;transform:translateY(-50%);font-size:6vmin;color:#fff;opacity:0;
+    pointer-events:none;transition:opacity .25s}
+
+  /* ---------- Avalonia layout simulator ---------- */
+  #stage{display:flex;align-items:center;justify-content:center}
+  .sim{position:relative;width:640px;height:350px;transform-origin:0 0;flex:none}
+  .sim .frame{position:absolute;left:0;top:0;width:600px;height:300px;overflow:hidden;
+    outline:2px dashed #3b4b6b;outline-offset:3px;border-radius:4px;background:rgba(255,255,255,.03)}
+  .sim .panel{position:absolute;border:2px solid rgba(250,204,21,.55);box-sizing:border-box;background:rgba(250,204,21,.06)}
+  .sim .pl{position:absolute;left:6px;top:2px;font:600 11px ui-monospace,Menlo,Consolas,monospace;color:var(--accent);opacity:.85}
+  .sim .it{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    border-radius:8px;color:#0b1220;box-shadow:0 2px 0 rgba(0,0,0,.25);overflow:hidden;box-sizing:border-box}
+  .sim .it b{font-size:24px;line-height:1.1;text-align:center;padding:0 4px}
+  .sim .it small{font:600 11px ui-monospace,Menlo,Consolas,monospace;opacity:.6}
+  .sim .tag{position:absolute;left:0;top:326px;width:600px;text-align:center;bottom:auto;
+    color:var(--muted);font:15px ui-monospace,Menlo,Consolas,monospace}
+  .axes{position:absolute;left:0;top:0;pointer-events:none}
+  .axes .m{stroke:#34d399;stroke-width:4} .axes .c{stroke:#60a5fa;stroke-width:4}
+  .st{color:#a5d6ff} .en{color:#ffa657}
+</style>
+</head>
+</head>
+<body>
+<div id="app">
+  <section id="visual"><div id="stage"></div></section>
+  <section id="textpane">
+    <h1 id="title"></h1>
+    <div id="body"></div>
+    <div id="dots"><span id="count"></span><span id="para-dots"></span></div>
+    <div id="bar"></div>
+  </section>
+</div>
+<button id="snd" aria-label="Toggle narration" title="Narration on/off">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M11 5 6 9H2v6h4l5 4z" fill="currentColor"/>
+    <g class="on"><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></g>
+    <g class="off"><path d="m16 9 6 6M22 9l-6 6"/></g>
+  </svg></button>
+<div id="overlay"><div id="codebox"><div id="codehead"><span id="langname">F# / Avalonia.FuncUI</span><span>tap anywhere to close</span></div><pre id="code"></pre></div></div>
+
+<script>
+/* ============================================================
+   Content. The slide order follows "CSS Flexbox Ultimate Guide" (Web Dev Simplified), one flexbox idea per
+   slide, with each CSS rule replaced by the Avalonia.FuncUI way of getting the same layout.
+   V(panel, items, opts) describes the picture: a panel, its children, and what to label it.
+   The picture is drawn by a small simulator of Avalonia's layout rules (see "Engine"), not by Avalonia.
+   ============================================================ */
+const V = (panel, items=[], o={}) => ({panel, items, n:o.n??3, base:o.base??{w:120}, ax:o.ax, tag:o.tag});
+const ST = (o={}) => ({t:'StackPanel', o:'H', ...o});
+const GR = (cols, o={}) => ({t:'Grid', cols, rows:'*', ...o});
+const WR = (o={}) => ({t:'WrapPanel', o:'H', ...o});
+
+const S = [
+{ t:'Avalonia layout, the FuncUI way',
+  b:['Flexbox taught us containers, items and two axes','Avalonia has the same ideas, spelled as <b>panels</b> and <b>alignment</b>','Each slide shows an Avalonia layout and the F# that builds it','The pictures come from a small simulator of Avalonia\'s layout rules, not from a running app'],
+  v:V(ST(), [], {tag:'StackPanel'}) },
+
+/* ---------------- setup ---------------- */
+{ t:'Set up a working app',
+  b:['You need the .NET SDK and a desktop session','We build one small project and never leave it','Layout.fs holds the <code>view</code>; every later slide changes only that','Program.fs starts Avalonia and never changes'],
+  v:V(ST({o:'V', ha:'Center'}), [{txt:'Layout.fs  (view)', w:260, h:70}, {txt:'Program.fs  (App, window)', w:260, h:70}], {n:2, base:{}, tag:'two files, one project'}) },
+
+{ t:'Step 1: create the project',
+  p:['Create an F# console project and add the Avalonia and FuncUI packages. The versions are the ones this tutorial was built with.',
+     'A console project is enough: the next step turns it into a window app.'],
+  v:V(ST({o:'V', ha:'Center'}), [{txt:'dotnet new console', w:300, h:56}, {txt:'dotnet add package ...', w:300, h:56}], {n:2, base:{}, tag:'terminal'}),
+  lang:'sh',
+  code:`dotnet new console -lang "F#" -o AvLayout
+cd AvLayout
+dotnet add package Avalonia --version 12.2.1
+dotnet add package Avalonia.Desktop --version 12.2.1
+dotnet add package Avalonia.Themes.Fluent --version 12.2.1
+dotnet add package Avalonia.FuncUI --version 2.0.0
+dotnet add package Avalonia.FuncUI.Elmish --version 2.0.0
+dotnet add package Elmish --version 5.0.2` },
+
+{ t:'Step 2: make it a window app',
+  b:['In <code>AvLayout.fsproj</code> change the output type from <code>Exe</code> to <code>WinExe</code>','That stops a console window opening behind your window on Windows','List the two files in compile order: <code>Layout.fs</code> first, then <code>Program.fs</code>'],
+  v:V(ST({o:'V', ha:'Center'}), [{txt:'OutputType: WinExe', w:300, h:56}, {txt:'Compile: Layout.fs, Program.fs', w:300, h:56}], {n:2, base:{}, tag:'AvLayout.fsproj'}),
+  lang:'xml',
+  code:`<PropertyGroup>
+  <OutputType>WinExe</OutputType>
+  <TargetFramework>net11.0</TargetFramework>
+</PropertyGroup>
+<ItemGroup>
+  <Compile Include="Layout.fs" />
+  <Compile Include="Program.fs" />
+</ItemGroup>` },
+
+{ t:'Step 3: the file you will edit',
+  p:['<code>Layout.fs</code> is a tiny Elm-style program: a <code>Model</code>, a <code>Msg</code>, an <code>update</code>, and a <code>view</code>. The view is where all of the layout lives.',
+     'From here on, every slide\'s code is a replacement for the <code>StackPanel.create [ ... ]</code> in this view.'],
+  v:V(ST({o:'V', ha:'Center'}), [{txt:'Model', w:240, h:50}, {txt:'update', w:240, h:50}, {txt:'view', w:240, h:50}], {n:3, base:{}, tag:'Layout.fs'}),
+  file:'Layout.fs',
+  code:`namespace AvLayout
+
+open Elmish
+open Avalonia.Controls
+open Avalonia.FuncUI
+open Avalonia.FuncUI.DSL
+open Avalonia.FuncUI.Types
+open Avalonia.Layout
+
+module Layout =
+    type Model = { Count: int }
+
+    type Msg = Increment
+
+    let init () : Model * Cmd<Msg> = { Count = 0 }, Cmd.none
+
+    let update (msg: Msg) (model: Model) : Model * Cmd<Msg> =
+        match msg with
+        | Increment -> { model with Count = model.Count + 1 }, Cmd.none
+
+    let view (model: Model) (dispatch: Msg -> unit) : IView =
+        StackPanel.create [
+            StackPanel.margin 16.0
+            StackPanel.spacing 8.0
+            StackPanel.children [
+                TextBlock.create [ TextBlock.text $"Clicked {model.Count} times" ]
+                Button.create [
+                    Button.content "Click me"
+                    Button.onClick (fun _ -> dispatch Increment)
+                ]
+            ]
+        ]
+        :> IView` },
+
+{ t:'Step 4: Program.fs and the first run',
+  p:['<code>Program.fs</code> has three parts: a window that hosts the Elmish program, an <code>App</code> that sets the Fluent theme, and <code>main</code>.',
+     'Run <code>dotnet run</code>. A window with a text line and a button should open. If it does, setup is done.'],
+  v:V(ST({o:'V', ha:'Center'}), [{txt:'Window (HostWindow)', w:300, h:56}, {txt:'App (FluentTheme)', w:300, h:56}, {txt:'main', w:300, h:56}], {n:3, base:{}, tag:'Program.fs'}),
+  file:'Program.fs',
+  code:`namespace AvLayout
+
+open Elmish
+open Avalonia
+open Avalonia.Controls.ApplicationLifetimes
+open Avalonia.FuncUI
+open Avalonia.FuncUI.Elmish
+open Avalonia.FuncUI.Hosts
+open Avalonia.Themes.Fluent
+
+type MainWindow() as this =
+    inherit HostWindow()
+    do
+        base.Title <- "Avalonia layout"
+        base.Width <- 720.0
+        base.Height <- 480.0
+        Program.mkProgram Layout.init Layout.update Layout.view
+        |> Program.withHost this
+        |> Program.run
+
+type App() =
+    inherit Application()
+
+    override this.Initialize() = this.Styles.Add(FluentTheme())
+
+    override this.OnFrameworkInitializationCompleted() =
+        match this.ApplicationLifetime with
+        | :? IClassicDesktopStyleApplicationLifetime as lifetime -> lifetime.MainWindow <- MainWindow()
+        | _ -> ()
+        base.OnFrameworkInitializationCompleted()
+
+module Entry =
+    [<EntryPoint>]
+    let main args =
+        AppBuilder
+            .Configure<App>()
+            .UsePlatformDetect()
+            .StartWithClassicDesktopLifetime(args)` },
+
+{ t:'Debugging toolkit: add the package',
+  b:['Avalonia\'s Developer Tools show the live tree of panels and children, with each one\'s size, margin and alignment','They need a small bridge package in your app','Add it for <b>Debug</b> builds only, so a release build carries nothing extra'],
+  v:V(ST({o:'V', ha:'Center'}), [{txt:'AvaloniaUI.DiagnosticsSupport', w:320, h:56}, {txt:'Debug builds only', w:320, h:56}], {n:2, base:{}, tag:'AvLayout.fsproj'}),
+  lang:'xml',
+  code:`<ItemGroup>
+  <PackageReference Include="AvaloniaUI.DiagnosticsSupport" Version="2.2.3">
+    <IncludeAssets Condition="'$(Configuration)' != 'Debug'">None</IncludeAssets>
+    <PrivateAssets Condition="'$(Configuration)' != 'Debug'">All</PrivateAssets>
+  </PackageReference>
+</ItemGroup>` },
+
+{ t:'Debugging toolkit: switch it on',
+  p:['In <code>Program.fs</code> add <code>WithDeveloperTools()</code> to the app builder, wrapped in <code>#if DEBUG</code>. That is the whole change.',
+     'Run the app again and press <b>F12</b> in its window. The package connects your app to the AvaloniaUI Developer Tools, which open as a separate window.'],
+  v:V(ST({o:'V', ha:'Center'}), [{txt:'.WithDeveloperTools()', w:300, h:56}, {txt:'press F12', w:300, h:56}], {n:2, base:{}, tag:'#if DEBUG'}),
+  code:`module Entry =
+    [<EntryPoint>]
+    let main args =
+        AppBuilder
+            .Configure<App>()
+            .UsePlatformDetect()
+#if DEBUG
+            .WithDeveloperTools()
+#endif
+            .StartWithClassicDesktopLifetime(args)`,
+  file:'Program.fs#2' },
+
+{ t:'F12: what to expect',
+  b:['<code>dotnet run</code> builds in Debug, so F12 is on','The package is only the <b>bridge</b>: the Developer Tools window is a separate app from AvaloniaUI','If it is not installed, F12 shows nothing. The install guide is at <code>docs.avaloniaui.net/tools/developer-tools</code>','In the tool, select any panel to see its bounds, margin and alignment. We will use that on every layout slide','Release builds have no package and no F12'],
+  v:V(ST(), [], {tag:'F12 in the running app'}) },
+
+/* ---------------- primer ---------------- */
+{ t:'Avalonia in one minute',
+  p:['Avalonia is a cross-platform .NET UI toolkit. You describe a tree of <b>controls</b>, and it lays them out and draws them. A theme (here <code>FluentTheme</code>) supplies the look.',
+     'FuncUI lets you describe that tree in F#: each control is a <code>create</code> call with a list of attributes, and containers take a list of <code>children</code>.'],
+  v:V(ST({o:'V', ha:'Center'}), [{txt:'TextBlock', w:240, h:56}, {txt:'Button', w:240, h:56}], {n:2, base:{}, tag:'StackPanel with two children'}),
+  code:`StackPanel.create [
+    StackPanel.children [
+        TextBlock.create [ TextBlock.text "Hello" ]
+        Button.create [ Button.content "Click me" ]
+    ]
+]` },
+
+{ t:'A view is a function of the model',
+  p:['Classic Avalonia binds control properties to a view-model object. FuncUI has no bindings. Your <code>view</code> turns the current model into a new virtual tree, and FuncUI updates only what changed.',
+     'Events call <code>dispatch</code> with a message. <code>update</code> makes the next model. The view never changes anything itself.'],
+  v:V(ST(), [{txt:'Model', w:150}, {txt:'view', w:150}, {txt:'Window', w:150}], {n:3, base:{h:80}, tag:'Model to view to window'}),
+  code:`let view (model: Model) (dispatch: Msg -> unit) : IView =
+    StackPanel.create [
+        StackPanel.children [
+            TextBlock.create [ TextBlock.text $"Count: {model.Count}" ]
+            Button.create [
+                Button.content "Add"
+                Button.onClick (fun _ -> dispatch Increment)
+            ]
+        ]
+    ]` },
+
+{ t:'Layout: the parent decides',
+  b:['A control never positions itself: its <b>parent panel</b> does','A child can only ask: <code>Width</code>, <code>Height</code>, <code>Margin</code>, and its two <b>alignments</b>','<code>HorizontalAlignment</code> and <code>VerticalAlignment</code> say where a child sits in the slot the parent gave it','That is why one readout can be reused anywhere'],
+  v:V(ST({sp:12}), [{m:0},{m:0},{m:0}], {tag:'the panel gives each child a slot'}) },
+
+{ t:'Measure, then arrange',
+  p:['Layout runs in two passes. <b>Measure</b>: the parent tells each child how much space is available, and the child answers with the size it wants. <b>Arrange</b>: the parent gives each child its final rectangle.',
+     'Every panel is just a different rule for those two passes. A StackPanel gives each child the room it asked for along its direction. A Grid shares space by column and row. The rest of this deck is those rules, one at a time.'],
+  v:V(ST({sp:12}), [{},{},{}], {tag:'measure (ask) then arrange (place)'}) },
+
+{ t:'The panels we will use',
+  b:['<code>StackPanel</code>: children in a line (flex, without grow)','<code>Grid</code>: rows and columns, sized by <code>Auto</code>, pixels and <code>*</code>','<code>WrapPanel</code>: a line that wraps (flex-wrap)','<code>DockPanel</code>, <code>UniformGrid</code>, <code>Canvas</code>: edges, equal cells, exact x and y'],
+  v:V({t:'UniformGrid', cols:3}, [{txt:'StackPanel'},{txt:'Grid'},{txt:'WrapPanel'},{txt:'DockPanel'},{txt:'UniformGrid'},{txt:'Canvas'}], {n:6, base:{}, tag:'UniformGrid, 3 columns'}) },
+
+{ t:'Two helpers used on every slide',
+  p:['<code>item</code> is a coloured box with a number in it. <code>tile</code> is an <code>item</code> that is 120 wide. Both take extra attributes, so a slide can add a height, an alignment or a grid column.',
+     'They return <code>IView</code>, so lists of them go straight into a panel\'s <code>children</code>.'],
+  v:V(ST({sp:12}), [{},{},{}], {tag:'item 1, item 2, item 3'}),
+  code:`let color (n: int) =
+    [| "#f472b6"; "#fb923c"; "#a78bfa"; "#22d3ee"; "#a3e635"; "#f87171" |].[(n - 1) % 6]
+
+let item (n: int) (attrs: IAttr<Border> list) : IView =
+    Border.create (
+        [ Border.background (color n)
+          Border.cornerRadius 8.0
+          Border.child (
+              TextBlock.create [
+                  TextBlock.text (string n)
+                  TextBlock.horizontalAlignment HorizontalAlignment.Center
+                  TextBlock.verticalAlignment VerticalAlignment.Center
+              ]
+          ) ]
+        @ attrs
+    )
+    :> IView
+
+let tile (n: int) (attrs: IAttr<Border> list) : IView =
+    item n (Border.width 120.0 :: attrs)` },
+
+{ t:'Flexbox to Avalonia: the rosetta stone',
+  b:['<code>display: flex</code> &rarr; <code>StackPanel</code> or <code>Grid</code>','<code>flex-direction</code> &rarr; <code>Orientation</code>','<code>justify-content</code> &rarr; the panel\'s own alignment, or star spacers in a Grid','<code>align-items</code>, <code>align-self</code> &rarr; <code>VerticalAlignment</code> on each child','<code>flex-grow</code>, <code>basis</code>, <code>shrink</code> &rarr; Grid <code>*</code>, <code>Auto</code> and pixel columns','<code>flex-wrap</code> &rarr; <code>WrapPanel</code>; <code>gap</code> &rarr; <code>spacing</code>; <code>order</code> &rarr; <code>Grid.column</code>'],
+  v:V(GR('*,*,*'), [{col:0,txt:'flex'},{col:1,txt:'to'},{col:2,txt:'Avalonia'}], {base:{}, tag:'Grid  columns "*,*,*"'}) },
+
+/* ---------------- display: flex ---------------- */
+{ t:'display: flex is a StackPanel',
+  b:['A <code>StackPanel</code> is the closest thing to a flex container','<code>Orientation.Horizontal</code> is <code>flex-direction: row</code>','The children are the flex items','Each child keeps its own size along the line. It does not shrink to fit'],
+  v:V(ST({sp:0}), [], {tag:'StackPanel.orientation Horizontal'}),
+  code:`StackPanel.create [
+    StackPanel.orientation Orientation.Horizontal
+    StackPanel.children [
+        tile 1 []
+        tile 2 []
+        tile 3 []
+    ]
+]` },
+
+{ t:'Default behaviour',
+  b:['<code>Orientation.Vertical</code> is the default, so a StackPanel stacks top to bottom unless told otherwise','Along its direction, each child gets only the size it asks for','Across it, children stretch to fill the panel'],
+  v:V(ST({o:'V'}), [{h:60},{h:60},{h:60}], {base:{}, tag:'StackPanel (Vertical is the default)'}),
+  code:`StackPanel.create [
+    StackPanel.children [
+        item 1 [ Border.height 60.0 ]
+        item 2 [ Border.height 60.0 ]
+        item 3 [ Border.height 60.0 ]
+    ]
+]` },
+
+{ t:'Main axis & cross axis',
+  p:['Flexbox works on a <b style="color:var(--main)">main axis</b> and a <b style="color:var(--cross)">cross axis</b>. Avalonia has the same two axes, but only <b>two</b> orientations: horizontal and vertical.',
+     'The main axis is the panel\'s <code>Orientation</code>. Placing along it is done by the panel; placing across it is done by each child\'s alignment.'],
+  v:V(ST({sp:0}), [], {ax:'H', tag:'main axis = green, cross axis = blue'}) },
+
+/* ---------------- justify-content ---------------- */
+{ t:'justify-content: flex-start',
+  b:['A StackPanel has no <code>justify-content</code>','Instead the <b>panel itself</b> is placed by its own <code>HorizontalAlignment</code>','A panel that is not stretched is exactly as wide as its children','So <code>Left</code> packs the children at the start'],
+  v:V(ST({ha:'Left'}), [], {tag:'StackPanel.horizontalAlignment Left'}),
+  code:`StackPanel.create [
+    StackPanel.orientation Orientation.Horizontal
+    StackPanel.horizontalAlignment HorizontalAlignment.Left
+    StackPanel.children [ tile 1 []; tile 2 []; tile 3 [] ]
+]` },
+
+{ t:'justify-content: flex-end',
+  b:['<code>HorizontalAlignment.Right</code> on the panel packs the children at the end'],
+  v:V(ST({ha:'Right'}), [], {tag:'StackPanel.horizontalAlignment Right'}),
+  code:`StackPanel.create [
+    StackPanel.orientation Orientation.Horizontal
+    StackPanel.horizontalAlignment HorizontalAlignment.Right
+    StackPanel.children [ tile 1 []; tile 2 []; tile 3 [] ]
+]` },
+
+{ t:'justify-content: center',
+  b:['<code>HorizontalAlignment.Center</code> on the panel centres the group','The same trick, with <code>VerticalAlignment.Center</code>, centres vertically'],
+  v:V(ST({ha:'Center'}), [], {tag:'StackPanel.horizontalAlignment Center'}),
+  code:`StackPanel.create [
+    StackPanel.orientation Orientation.Horizontal
+    StackPanel.horizontalAlignment HorizontalAlignment.Center
+    StackPanel.children [ tile 1 []; tile 2 []; tile 3 []; ]
+]` },
+
+{ t:'justify-content: space-between',
+  b:['A StackPanel cannot spread space. A <code>Grid</code> can','Put <code>*</code> columns between <code>Auto</code> columns and place the children in the Auto ones','The stars share whatever space is left, equally'],
+  v:V(GR('Auto,*,Auto,*,Auto'), [{col:0},{col:2},{col:4}], {tag:'Grid columns "Auto,*,Auto,*,Auto"'}),
+  code:`Grid.create [
+    Grid.columnDefinitions "Auto,*,Auto,*,Auto"
+    Grid.children [
+        tile 1 [ Grid.column 0 ]
+        tile 2 [ Grid.column 2 ]
+        tile 3 [ Grid.column 4 ]
+    ]
+]` },
+
+{ t:'justify-content: space-around',
+  b:['Edge space is half of the gap between items','So give the end columns a weight of 1 and the middle ones a weight of 2'],
+  v:V(GR('*,Auto,2*,Auto,2*,Auto,*'), [{col:1},{col:3},{col:5}], {tag:'Grid columns "*,Auto,2*,Auto,2*,Auto,*"'}),
+  code:`Grid.create [
+    Grid.columnDefinitions "*,Auto,2*,Auto,2*,Auto,*"
+    Grid.children [
+        tile 1 [ Grid.column 1 ]
+        tile 2 [ Grid.column 3 ]
+        tile 3 [ Grid.column 5 ]
+    ]
+]` },
+
+{ t:'justify-content: space-evenly',
+  b:['Every gap, and both edges, are the same','Give every spacer column the same weight','That covers the main axis. Next: the cross axis'],
+  v:V(GR('*,Auto,*,Auto,*,Auto,*'), [{col:1},{col:3},{col:5}], {tag:'Grid columns "*,Auto,*,Auto,*,Auto,*"'}),
+  code:`Grid.create [
+    Grid.columnDefinitions "*,Auto,*,Auto,*,Auto,*"
+    Grid.children [
+        tile 1 [ Grid.column 1 ]
+        tile 2 [ Grid.column 3 ]
+        tile 3 [ Grid.column 5 ]
+    ]
+]` },
+
+/* ---------------- align-items ---------------- */
+{ t:'align-items: stretch',
+  b:['Across the line, <code>VerticalAlignment.Stretch</code> is the default','A child with no <code>Height</code> fills the panel, like item 1','<b>A child with a Height is centred, not stretched.</b> That differs from flexbox, where it would sit at the top'],
+  v:V(ST({}), [{}, {h:120}, {h:150}], {tag:'VerticalAlignment Stretch (default)'}),
+  code:`StackPanel.create [
+    StackPanel.orientation Orientation.Horizontal
+    StackPanel.children [
+        tile 1 []
+        tile 2 [ Border.height 120.0 ]
+        tile 3 [ Border.height 150.0 ]
+    ]
+]` },
+
+{ t:'align-items: flex-start',
+  b:['There is no <code>align-items</code> on the panel: alignment belongs to each <b>child</b>','<code>VerticalAlignment.Top</code> puts a child at the top'],
+  v:V(ST({}), [{h:90,va:'Top'},{h:120,va:'Top'},{h:150,va:'Top'}], {tag:'VerticalAlignment Top'}),
+  code:`StackPanel.create [
+    StackPanel.orientation Orientation.Horizontal
+    StackPanel.children [
+        tile 1 [ Border.height 90.0; Border.verticalAlignment VerticalAlignment.Top ]
+        tile 2 [ Border.height 120.0; Border.verticalAlignment VerticalAlignment.Top ]
+        tile 3 [ Border.height 150.0; Border.verticalAlignment VerticalAlignment.Top ]
+    ]
+]` },
+
+{ t:'align-items: flex-end',
+  b:['<code>VerticalAlignment.Bottom</code> puts a child at the bottom','To avoid repeating it, write a helper that adds the alignment to a list of children'],
+  v:V(ST({}), [{h:90,va:'Bottom'},{h:120,va:'Bottom'},{h:150,va:'Bottom'}], {tag:'VerticalAlignment Bottom'}),
+  code:`StackPanel.create [
+    StackPanel.orientation Orientation.Horizontal
+    StackPanel.children [
+        tile 1 [ Border.height 90.0; Border.verticalAlignment VerticalAlignment.Bottom ]
+        tile 2 [ Border.height 120.0; Border.verticalAlignment VerticalAlignment.Bottom ]
+        tile 3 [ Border.height 150.0; Border.verticalAlignment VerticalAlignment.Bottom ]
+    ]
+]` },
+
+{ t:'align-items: center',
+  b:['<code>VerticalAlignment.Center</code> centres a child across the line','Centre the panel too, and anything is centred in its parent'],
+  v:V(ST({}), [{h:90,va:'Center'},{h:120,va:'Center'},{h:150,va:'Center'}], {tag:'VerticalAlignment Center'}),
+  code:`StackPanel.create [
+    StackPanel.orientation Orientation.Horizontal
+    StackPanel.children [
+        tile 1 [ Border.height 90.0; Border.verticalAlignment VerticalAlignment.Center ]
+        tile 2 [ Border.height 120.0; Border.verticalAlignment VerticalAlignment.Center ]
+        tile 3 [ Border.height 150.0; Border.verticalAlignment VerticalAlignment.Center ]
+    ]
+]` },
+
+/* ---------------- flex-direction ---------------- */
+{ t:'flex-direction is Orientation',
+  p:['<code>Orientation</code> sets which way the main axis runs: <code>Horizontal</code> or <code>Vertical</code>. That is all it does.',
+     'This is why placing along the line is "main axis" and placing across it is "cross axis", rather than horizontal and vertical: when you turn the panel, the two jobs swap.'],
+  v:V(ST({}), [], {ax:'H', tag:'Orientation.Horizontal'}) },
+
+{ t:'flex-direction: row',
+  b:['<code>Orientation.Horizontal</code>','Main axis horizontal, starting at the left','Cross axis vertical, starting at the top'],
+  v:V(ST({ha:'Left'}), [{h:90,va:'Top'},{h:120,va:'Top'},{h:150,va:'Top'}], {ax:'H', tag:'Orientation.Horizontal'}),
+  code:`StackPanel.create [
+    StackPanel.orientation Orientation.Horizontal
+    StackPanel.horizontalAlignment HorizontalAlignment.Left
+    StackPanel.children [
+        tile 1 [ Border.height 90.0; Border.verticalAlignment VerticalAlignment.Top ]
+        tile 2 [ Border.height 120.0; Border.verticalAlignment VerticalAlignment.Top ]
+        tile 3 [ Border.height 150.0; Border.verticalAlignment VerticalAlignment.Top ]
+    ]
+]` },
+
+{ t:'flex-direction: row-reverse',
+  b:['<code>FlowDirection.RightToLeft</code> makes the line start at the right','The axes do not swap','It also mirrors text inside the children, so use it only when that is what you want','The other way is to reverse the list of children'],
+  v:V(ST({flow:'RTL'}), [{h:90,va:'Top'},{h:120,va:'Top'},{h:150,va:'Top'}], {ax:'H-rev', tag:'StackPanel.flowDirection RightToLeft'}),
+  code:`StackPanel.create [
+    StackPanel.orientation Orientation.Horizontal
+    StackPanel.flowDirection FlowDirection.RightToLeft
+    StackPanel.children [
+        tile 1 [ Border.height 90.0; Border.verticalAlignment VerticalAlignment.Top ]
+        tile 2 [ Border.height 120.0; Border.verticalAlignment VerticalAlignment.Top ]
+        tile 3 [ Border.height 150.0; Border.verticalAlignment VerticalAlignment.Top ]
+    ]
+]` },
+
+{ t:'flex-direction: column',
+  b:['<code>Orientation.Vertical</code> swaps the jobs','The panel\'s <code>VerticalAlignment</code> now places the group along the line','Each child\'s <code>HorizontalAlignment</code> now places it across the line'],
+  v:V(ST({o:'V'}), [], {ax:'V', base:{w:180,h:66,ha:'Center'}, tag:'Orientation.Vertical'}),
+  code:`StackPanel.create [
+    StackPanel.orientation Orientation.Vertical
+    StackPanel.verticalAlignment VerticalAlignment.Top
+    StackPanel.children [
+        item 1 [ Border.width 180.0; Border.height 66.0; Border.horizontalAlignment HorizontalAlignment.Center ]
+        item 2 [ Border.width 180.0; Border.height 66.0; Border.horizontalAlignment HorizontalAlignment.Center ]
+        item 3 [ Border.width 180.0; Border.height 66.0; Border.horizontalAlignment HorizontalAlignment.Center ]
+    ]
+]` },
+
+{ t:'flex-direction: column-reverse',
+  b:['Reverse the list of children, and put the panel at the bottom','There is no property for this: ordinary F# does it with <code>List.rev</code>','The key trio: the panel\'s <code>Orientation</code>, the panel\'s alignment, and each child\'s alignment'],
+  v:V(ST({o:'V', rev:true, va:'Bottom'}), [], {ax:'V-rev', base:{w:180,h:66,ha:'Center'}, tag:'List.rev children, panel at the bottom'}),
+  code:`StackPanel.create [
+    StackPanel.orientation Orientation.Vertical
+    StackPanel.verticalAlignment VerticalAlignment.Bottom
+    StackPanel.children (
+        [ for n in 1 .. 3 ->
+            item n [ Border.width 180.0; Border.height 66.0; Border.horizontalAlignment HorizontalAlignment.Center ] ]
+        |> List.rev
+    )
+]` },
+
+{ t:'align-self',
+  b:['In Avalonia, <b>every</b> alignment is already per child','So <code>align-self</code> is just setting one child\'s <code>VerticalAlignment</code> differently','<code>justify-self</code> exists too: in a Grid cell, <code>HorizontalAlignment</code> places a child inside its column'],
+  v:V(ST({}), [{va:'Bottom'},{},{}], {base:{w:120,h:100,va:'Top'}, tag:'item 1: VerticalAlignment Bottom'}),
+  code:`StackPanel.create [
+    StackPanel.orientation Orientation.Horizontal
+    StackPanel.children [
+        tile 1 [ Border.height 100.0; Border.verticalAlignment VerticalAlignment.Bottom ]
+        tile 2 [ Border.height 100.0; Border.verticalAlignment VerticalAlignment.Top ]
+        tile 3 [ Border.height 100.0; Border.verticalAlignment VerticalAlignment.Top ]
+    ]
+]` },
+
+/* ---------------- sizing ---------------- */
+{ t:'Sizing: grow, shrink and basis',
+  p:['Sizing is the confusing part of flexbox, and in Avalonia it is the <code>Grid</code>\'s job. A column is one of three things: <code>Auto</code> (as big as its content), a number of pixels, or a <b>star</b>.',
+     'Think of it this way: <code>Auto</code> and pixels are fixed sizes that never grow. <code>2*</code> is "grow 2, basis 0": it takes a share of whatever space is left.'],
+  v:V(GR('Auto,*,2*'), [{col:0,txt:'Auto'},{col:1,txt:'*'},{col:2,txt:'2*'}], {base:{}, tag:'Auto, 1 share, 2 shares'}) },
+
+{ t:'flex-grow: the default',
+  b:['With <code>Auto</code> columns nothing grows','Each column is as wide as its child','Three 120 wide tiles leave 240 unused, like flexbox'],
+  v:V(GR('Auto,Auto,Auto'), [{col:0},{col:1},{col:2}], {tag:'Grid columns "Auto,Auto,Auto"'}),
+  code:`Grid.create [
+    Grid.columnDefinitions "Auto,Auto,Auto"
+    Grid.children [
+        tile 1 [ Grid.column 0 ]
+        tile 2 [ Grid.column 1 ]
+        tile 3 [ Grid.column 2 ]
+    ]
+]` },
+
+{ t:'flex-grow: 1 on one item',
+  b:['Make that item\'s column a <code>*</code>','It takes all the space the Auto columns leave','Give the child no <code>Width</code>, so it fills its column'],
+  v:V(GR('Auto,*,Auto'), [{col:0,w:120},{col:1,w:undefined},{col:2,w:120}], {base:{}, tag:'Grid columns "Auto,*,Auto"'}),
+  code:`Grid.create [
+    Grid.columnDefinitions "Auto,*,Auto"
+    Grid.children [
+        tile 1 [ Grid.column 0 ]
+        item 2 [ Grid.column 1 ]
+        tile 3 [ Grid.column 2 ]
+    ]
+]` },
+
+{ t:'flex-grow: sharing space',
+  p:['Two <code>*</code> columns share the leftover space equally, because stars add up (1 + 1 = 2) and each column gets its star divided by the total.',
+     'The third column is <code>Auto</code>, so the tile in it keeps its size.'],
+  v:V(GR('*,*,Auto'), [{col:0,w:undefined},{col:1,w:undefined},{col:2,w:120}], {base:{}, tag:'Grid columns "*,*,Auto"'}),
+  code:`Grid.create [
+    Grid.columnDefinitions "*,*,Auto"
+    Grid.children [
+        item 1 [ Grid.column 0 ]
+        item 2 [ Grid.column 1 ]
+        tile 3 [ Grid.column 2 ]
+    ]
+]` },
+
+{ t:'flex-grow: 2 and 1',
+  p:['With <code>2*</code> and <code>*</code>, the first column gets 2/3 of the leftover space and the second 1/3.',
+     'Here the Auto column takes 120, which leaves 480 to share: 320 and 160. The first is not "twice as wide" in absolute terms. Stars divide what is <i>left over</i>.'],
+  v:V(GR('2*,*,Auto'), [{col:0,w:undefined},{col:1,w:undefined},{col:2,w:120}], {base:{}, tag:'Grid columns "2*,*,Auto"'}),
+  code:`Grid.create [
+    Grid.columnDefinitions "2*,*,Auto"
+    Grid.children [
+        item 1 [ Grid.column 0 ]
+        item 2 [ Grid.column 1 ]
+        tile 3 [ Grid.column 2 ]
+    ]
+]` },
+
+{ t:'flex-basis',
+  b:['The item\'s <b>starting</b> size','In Avalonia, that is the child\'s <code>Width</code> in an <code>Auto</code> column, or a number of pixels in the column definition','Here item 1 starts at 240 instead of 120'],
+  v:V(GR('Auto,Auto,Auto'), [{col:0,w:240},{col:1,w:120},{col:2,w:120}], {base:{}, tag:'item 1: Width 240'}),
+  code:`Grid.create [
+    Grid.columnDefinitions "Auto,Auto,Auto"
+    Grid.children [
+        item 1 [ Border.width 240.0; Grid.column 0 ]
+        tile 2 [ Grid.column 1 ]
+        tile 3 [ Grid.column 2 ]
+    ]
+]` },
+
+{ t:'Equal-sized items',
+  p:['Star columns ignore their content. Three <code>*</code> columns are always three equal columns, whatever is inside them.',
+     'That is the flexbox recipe <code>flex-grow: 1; flex-basis: 0</code> in one character, because a star column starts at zero and grows by its share.'],
+  v:V(GR('*,*,*'), [{col:0},{col:1},{col:2}], {base:{}, tag:'Grid columns "*,*,*"'}),
+  code:`Grid.create [
+    Grid.columnDefinitions "*,*,*"
+    Grid.children [
+        item 1 [ Grid.column 0 ]
+        item 2 [ Grid.column 1 ]
+        item 3 [ Grid.column 2 ]
+    ]
+]` },
+
+{ t:'flex-shrink: a StackPanel clips',
+  b:['Flex items shrink when they overflow. <b>A StackPanel does not</b>','It asks each child for its full size and lays them out in a line, however long','Three 300 wide tiles need 900, the window gives 600, so item 3 falls off the end'],
+  v:V(ST({}), [], {base:{w:300}, tag:'3 x Width 300 in a 600 wide StackPanel'}),
+  code:`StackPanel.create [
+    StackPanel.orientation Orientation.Horizontal
+    StackPanel.children [
+        item 1 [ Border.width 300.0 ]
+        item 2 [ Border.width 300.0 ]
+        item 3 [ Border.width 300.0 ]
+    ]
+]` },
+
+{ t:'flex-shrink: use star columns',
+  b:['Put the same children in <code>*</code> columns and they do shrink','Give each a <code>MaxWidth</code> instead of a <code>Width</code>: it can be 300, but may be less','Each column here is 200, so each child is 200'],
+  v:V(GR('*,*,*'), [{col:0},{col:1},{col:2}], {base:{mw:300}, tag:'Grid "*,*,*" with MaxWidth 300'}),
+  code:`Grid.create [
+    Grid.columnDefinitions "*,*,*"
+    Grid.children [
+        item 1 [ Border.maxWidth 300.0; Grid.column 0 ]
+        item 2 [ Border.maxWidth 300.0; Grid.column 1 ]
+        item 3 [ Border.maxWidth 300.0; Grid.column 2 ]
+    ]
+]` },
+
+{ t:'flex-shrink: 0',
+  b:['An item that refuses to shrink gets a <b>pixel</b> column','The others share what is left','Item 1 stays at 300, the other two share the remaining 300'],
+  v:V(GR('300,*,*'), [{col:0},{col:1},{col:2}], {base:{}, tag:'Grid columns "300,*,*"'}),
+  code:`Grid.create [
+    Grid.columnDefinitions "300,*,*"
+    Grid.children [
+        item 1 [ Grid.column 0 ]
+        item 2 [ Grid.column 1 ]
+        item 3 [ Grid.column 2 ]
+    ]
+]` },
+
+{ t:'flex-shrink: 2',
+  b:['Item 1 loses <b>twice</b> as much overflow as the others: the three end up 150, 225, 225','With stars you set the <b>final</b> proportions directly: 2, 3, 3','Most people need only the default and grow'],
+  v:V(GR('2*,3*,3*'), [{col:0},{col:1},{col:2}], {base:{}, tag:'Grid columns "2*,3*,3*"'}),
+  code:`Grid.create [
+    Grid.columnDefinitions "2*,3*,3*"
+    Grid.children [
+        item 1 [ Grid.column 0 ]
+        item 2 [ Grid.column 1 ]
+        item 3 [ Grid.column 2 ]
+    ]
+]` },
+
+/* ---------------- wrapping ---------------- */
+{ t:'Flex wrapping is a WrapPanel',
+  p:['Flexbox is normally one line, and <code>flex-wrap: wrap</code> lets it wrap. In Avalonia, that is a different panel: <code>WrapPanel</code>.',
+     'Children that would overflow move to a new line. For a true two-dimensional layout, use a Grid.'],
+  v:V(WR({}), [{h:84},{h:84},{h:84},{h:84},{h:84}], {n:5, base:{w:300}, tag:'WrapPanel, five 300 wide children'}),
+  code:`WrapPanel.create [
+    WrapPanel.orientation Orientation.Horizontal
+    WrapPanel.children [
+        for n in 1 .. 5 -> item n [ Border.width 300.0; Border.height 84.0 ]
+    ]
+]` },
+
+{ t:'Wrapping with columns',
+  b:['<code>Orientation.Vertical</code> wraps into new <b>columns</b>','The panel needs a fixed <code>Height</code>, or it never needs to wrap'],
+  v:V(WR({o:'V', h:250}), [], {n:5, base:{w:120,h:100}, tag:'Orientation.Vertical, Height 250'}),
+  code:`WrapPanel.create [
+    WrapPanel.orientation Orientation.Vertical
+    WrapPanel.height 250.0
+    WrapPanel.children [
+        for n in 1 .. 5 -> item n [ Border.width 120.0; Border.height 100.0 ]
+    ]
+]` },
+
+{ t:'align-content',
+  b:['<code>align-content</code> spaces whole rows. A WrapPanel has <b>no such property</b>','Put the panel where you want the block of rows: here <code>VerticalAlignment.Bottom</code> puts all the rows at the bottom','A panel that is not stretched is as tall as its rows'],
+  v:V(WR({va:'Bottom'}), [], {n:4, base:{w:300,h:84}, tag:'WrapPanel.verticalAlignment Bottom'}),
+  code:`WrapPanel.create [
+    WrapPanel.orientation Orientation.Horizontal
+    WrapPanel.verticalAlignment VerticalAlignment.Bottom
+    WrapPanel.children [
+        for n in 1 .. 4 -> item n [ Border.width 300.0; Border.height 84.0 ]
+    ]
+]` },
+
+/* ---------------- gaps ---------------- */
+{ t:'gap is spacing',
+  b:['<code>StackPanel.spacing</code> puts space between children','Use it instead of margins on each child'],
+  v:V(ST({sp:12}), [], {tag:'StackPanel.spacing 12'}),
+  code:`StackPanel.create [
+    StackPanel.orientation Orientation.Horizontal
+    StackPanel.spacing 12.0
+    StackPanel.children [ tile 1 []; tile 2 []; tile 3 [] ]
+]` },
+
+{ t:'row-gap & column-gap',
+  b:['A WrapPanel has <code>itemSpacing</code> (between items on a line) and <code>lineSpacing</code> (between lines)','A Grid has <code>columnSpacing</code> and <code>rowSpacing</code>','Together they are the two gaps'],
+  v:V(WR({is:4, ls:16}), [], {n:4, base:{w:288,h:78}, tag:'itemSpacing 4, lineSpacing 16'}),
+  code:`WrapPanel.create [
+    WrapPanel.orientation Orientation.Horizontal
+    WrapPanel.itemSpacing 4.0
+    WrapPanel.lineSpacing 16.0
+    WrapPanel.children [
+        for n in 1 .. 4 -> item n [ Border.width 288.0; Border.height 78.0 ]
+    ]
+]` },
+
+/* ---------------- order and shorthand ---------------- */
+{ t:'order is Grid.column',
+  p:['<code>order</code> places items one by one, apart from their order in the code. In a Grid, the child\'s <code>Grid.column</code> does that: the children are listed 1, 2, 3 and drawn 2, 3, 1.',
+     'The same caution applies as in flexbox: keyboard navigation follows the order of the children, not where they are drawn.'],
+  v:V(GR('Auto,Auto,Auto'), [{col:2},{col:0},{col:1}], {tag:'item 1 in column 2, item 2 in 0, item 3 in 1'}),
+  code:`Grid.create [
+    Grid.columnDefinitions "Auto,Auto,Auto"
+    Grid.children [
+        tile 1 [ Grid.column 2 ]
+        tile 2 [ Grid.column 0 ]
+        tile 3 [ Grid.column 1 ]
+    ]
+]` },
+
+{ t:'The flex shorthand is one column string',
+  b:['<code>flex: 2</code> (grow 2, shrink 1, basis 0) is a <code>2*</code> column','<code>flex: 1 0 10px</code> is a 10 pixel column','<code>flex: auto</code> is an <code>Auto</code> column','So <code>flex: 2 | flex: 1 | flex: 1</code> is the single string <code>"2*,*,*"</code>'],
+  v:V(GR('2*,*,*'), [{col:0},{col:1},{col:2}], {base:{}, tag:'Grid columns "2*,*,*"'}),
+  code:`Grid.create [
+    Grid.columnDefinitions "2*,*,*"
+    Grid.children [
+        item 1 [ Grid.column 0 ]
+        item 2 [ Grid.column 1 ]
+        item 3 [ Grid.column 2 ]
+    ]
+]` },
+
+/* ---------------- beyond flexbox ---------------- */
+{ t:'Beyond flexbox: DockPanel',
+  b:['<code>DockPanel</code> attaches children to edges, and the last one fills what remains','This is the classic app frame: header, sidebar, content','No flex equivalent needs more than one nested container'],
+  v:V({t:'DockPanel'}, [{dock:'Top',h:60,txt:'Header'},{dock:'Left',w:140,txt:'Sidebar'},{txt:'Content'}], {base:{}, tag:'DockPanel.dock Top, Left, then fill'}),
+  code:`DockPanel.create [
+    DockPanel.children [
+        item 1 [ DockPanel.dock Dock.Top; Border.height 60.0 ]
+        item 2 [ DockPanel.dock Dock.Left; Border.width 140.0 ]
+        item 3 []
+    ]
+]` },
+
+{ t:'Beyond flexbox: Canvas',
+  b:['<code>Canvas</code> puts a child at an exact x and y: it is <code>position: absolute</code>','Nothing is measured against its neighbours, so children can overlap','Use it for drawing, not for page layout'],
+  v:V({t:'Canvas'}, [{left:30,top:30},{left:250,top:120},{left:430,top:40}], {base:{w:110,h:70}, tag:'Canvas.left, Canvas.top'}),
+  code:`Canvas.create [
+    Canvas.children [
+        item 1 [ Border.width 110.0; Border.height 70.0; Canvas.left 30.0; Canvas.top 30.0 ]
+        item 2 [ Border.width 110.0; Border.height 70.0; Canvas.left 250.0; Canvas.top 120.0 ]
+        item 3 [ Border.width 110.0; Border.height 70.0; Canvas.left 430.0; Canvas.top 40.0 ]
+    ]
+]` },
+
+{ t:'Conclusion',
+  b:['You do not need to memorise this. Come back to the slides','Panel <b>orientation</b> and the panel\'s alignment place the group; each child\'s alignment places it across','Grid <code>Auto</code>, pixels and <code>*</code> replace grow, shrink and basis','Press F12 and select a panel to see its real bounds'],
+  v:V(GR('*,Auto,*,Auto,*,Auto,*'), [{col:1,h:105,va:'Center'},{col:3,h:165,va:'Center'},{col:5,h:105,va:'Center'}], {tag:'Happy laying out!'}) }
+];
+
+/* ============================================================
+   Engine
+   ============================================================ */
+const $ = id => document.getElementById(id);
+const stage=$('stage'), titleEl=$('title'), bodyEl=$('body'), overlay=$('overlay');
+const CYCLE_MS = 30000;
+let cur = 0, timers = [], frame = 0, codeOpen = false;
+
+/* ---------- text to speech (Web Speech API) ---------- */
+const TTS = 'speechSynthesis' in window;
+let soundOn = true;
+try { soundOn = localStorage.getItem('avfunc-sound') !== 'off'; } catch(e){}
+let voice = null, token = 0;
+function pickVoice(){
+  if (!TTS) return;
+  // espeak exposes thousands of voice+variant combos: use a plain English one
+  const v = speechSynthesis.getVoices().filter(x=>/^en/i.test(x.lang) && !x.name.includes('+'));
+  voice = v.find(x=>/^en-GB$/i.test(x.lang)) || v.find(x=>/^en-US$/i.test(x.lang)) || v[0] || null;
+}
+if (TTS){ pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+const plain = h => { const d=document.createElement('div'); d.innerHTML=h; return d.textContent.replace(/\s+/g,' ').trim(); };
+/* Neural voice: the same engine as the Claude Stop hook, via tts_http.py on localhost.
+   Falls back to the browser's own voice when that server is not running. */
+const TTS_URL = 'http://127.0.0.1:47653';
+// The local server only exists on this machine: skip it (and Chrome's local-network prompt) when hosted.
+const LOCAL_OK = location.protocol==='file:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+let serverDown = !LOCAL_OK, audio = null, narrationBroken = false;
+const wavCache = new Map();
+function fetchWav(text){
+  const key = plain(text);
+  if (!wavCache.has(key)){
+    const p = fetch(TTS_URL+'/speak?text='+encodeURIComponent(key))
+      .then(r => { if (!r.ok) throw new Error(r.status); return r.blob(); })
+      .then(b => URL.createObjectURL(b));
+    p.catch(()=>wavCache.delete(key));
+    wavCache.set(key, p);
+  }
+  return wavCache.get(key);
+}
+function prefetch(html){
+  const clip = (window.NARRATION||{})[plain(html)];
+  if (clip){ fetch('audio/'+clip).catch(()=>{}); return; }   // warm the HTTP cache
+  if (!serverDown && soundOn) fetchWav(html).catch(()=>{});
+}
+function stopSpeech(){
+  if (TTS) speechSynthesis.cancel();
+  if (audio){ audio.onended = audio.onerror = null; audio.pause(); audio = null; }
+}
+function sayBrowser(html, done){
+  if (!TTS) return false;
+  const u = new SpeechSynthesisUtterance(plain(html));
+  if (voice){ u.voice = voice; u.lang = voice.lang; }
+  u.rate = 0.95; u.onend = done; u.onerror = done;
+  speechSynthesis.speak(u);
+  return true;
+}
+function say(html, onDone){
+  const my = token;
+  const done = () => { if (my===token && onDone) onDone(); };
+  if (!soundOn) return false;
+  // 1. pre-rendered clip (audio/, made by build-audio.py): works anywhere, e.g. GitHub Pages
+  const clip = (window.NARRATION||{})[plain(html)];
+  if (clip){
+    stopSpeech();
+    const a = audio = new Audio('audio/'+clip);
+    a.onended = done;
+    a.onerror = () => { audio = null; narrationBroken = true; if (!sayLive(html, done)) done(); };
+    a.play().catch(() => a.onerror());
+    return true;
+  }
+  return sayLive(html, done);
+}
+/* 2. live local server (same engine as the Stop hook), 3. the browser's own voice */
+function sayLive(html, done0){
+  const my = token;
+  const done = () => { if (my===token && done0) done0(); };
+  if (serverDown) return sayBrowser(html, done);
+  fetchWav(html).then(url => {
+    if (my!==token || !soundOn) return;
+    stopSpeech();
+    audio = new Audio(url);
+    audio.onended = done;
+    audio.onerror = done;
+    audio.play().catch(()=>done());
+  }).catch(() => {
+    serverDown = true;               // local server not running: use the browser voice from now on
+    if (my===token && soundOn && !sayBrowser(html, done)) done();
+  });
+  return true;
+}
+function setSoundUI(){
+  $('snd').classList.toggle('muted', !soundOn);
+  $('snd').setAttribute('aria-pressed', String(soundOn));
+}
+
+/* ============================================================
+   Layout simulator: a few of Avalonia's panels, in device-independent pixels.
+   The stage is 600 x 300. Each child is {w,h,mw,mh,ha,va,m,col,row,span,dock,left,top,txt}.
+   A child with no w or h is "content sized": 100 x 60.
+   ============================================================ */
+const SW = 600, SH = 300, VW = 640, VH = 350;
+const dw = it => it.w ?? 100, dh = it => it.h ?? 60;
+
+/* Arrange a child in the slot it was given, by its alignments (Avalonia's rules):
+   an explicit Width/Height wins; Stretch fills the slot; Stretch with an explicit size centres. */
+function place(it, sx, sy, sw, sh){
+  const m = it.m || 0; sx += m; sy += m; sw -= 2*m; sh -= 2*m;
+  const ha = it.ha || 'Stretch', va = it.va || 'Stretch';
+  let w = it.w !== undefined ? it.w : (ha==='Stretch' ? sw : Math.min(dw(it), sw));
+  let h = it.h !== undefined ? it.h : (va==='Stretch' ? sh : Math.min(dh(it), sh));
+  if (it.mw !== undefined) w = Math.min(w, it.mw);
+  if (it.mh !== undefined) h = Math.min(h, it.mh);
+  const ax = ha==='Stretch' ? 'Center' : ha, ay = va==='Stretch' ? 'Center' : va;
+  const x = ax==='Left' ? sx : ax==='Right' ? sx+sw-w : sx+(sw-w)/2;
+  const y = ay==='Top' ? sy : ay==='Bottom' ? sy+sh-h : sy+(sh-h)/2;
+  return {x, y, w, h};
+}
+const stretches = a => (a || 'Stretch') === 'Stretch';
+const at = (a, free, size) => a==='Right'||a==='Bottom' ? free-size : a==='Center' ? (free-size)/2 : 0;
+
+function layStack(p, items){
+  const horiz = p.o !== 'V', sp = p.sp || 0;
+  let list = items.map((it, i) => ({it, i}));
+  if (p.rev) list.reverse();
+  const main = it => horiz ? dw(it) : dh(it), cross = it => horiz ? dh(it) : dw(it);
+  const dMain = list.reduce((s,{it}) => s + main(it), 0) + sp * Math.max(0, list.length-1);
+  const dCross = Math.max(0, ...list.map(({it}) => cross(it)));
+  const pw = p.w ?? (stretches(p.ha) ? SW : (horiz ? dMain : dCross));
+  const ph = p.h ?? (stretches(p.va) ? SH : (horiz ? dCross : dMain));
+  const px = at(p.ha, SW, pw), py = at(p.va, SH, ph);
+  let cur = 0; const rects = [];
+  for (const {it, i} of list){
+    const m = main(it);
+    let r;
+    if (horiz){
+      const x = p.flow === 'RTL' ? px + pw - cur - m : px + cur;
+      r = place({...it, w: it.w ?? m}, x, py, m, ph);
+    } else {
+      r = place({...it, h: it.h ?? m}, px, py + cur, pw, m);
+    }
+    rects[i] = r; cur += m + sp;
+  }
+  return {panel:{x:px, y:py, w:pw, h:ph}, rects};
+}
+
+function trackSizes(tokens, total, gap, autoSize){
+  const out = tokens.map(() => 0); let used = gap * Math.max(0, tokens.length-1), stars = 0;
+  tokens.forEach((t, k) => {
+    if (t === 'Auto'){ out[k] = autoSize(k); used += out[k]; }
+    else if (t.endsWith('*')){ stars += t === '*' ? 1 : parseFloat(t); }
+    else { out[k] = parseFloat(t); used += out[k]; }
+  });
+  const left = Math.max(0, total - used);
+  tokens.forEach((t, k) => { if (t.endsWith('*')) out[k] = stars ? left * (t === '*' ? 1 : parseFloat(t)) / stars : 0; });
+  return out;
+}
+function layGrid(p, items){
+  const cols = p.cols.split(','), rows = (p.rows || '*').split(',');
+  const pw = p.w ?? SW, ph = p.h ?? SH, px = 0, py = 0;
+  const cs = p.cs || 0, rs = p.rs || 0;
+  const cw = trackSizes(cols, pw, cs, k => Math.max(0, ...items.filter(it => (it.col||0) === k && !(it.span>1)).map(dw)));
+  const rh = trackSizes(rows, ph, rs, k => Math.max(0, ...items.filter(it => (it.row||0) === k && !(it.rspan>1)).map(dh)));
+  const xs = [], ys = []; let x = px, y = py;
+  cw.forEach((w, k) => { xs[k] = x; x += w + cs; }); rh.forEach((h, k) => { ys[k] = y; y += h + rs; });
+  const rects = items.map(it => {
+    const c = it.col || 0, r = it.row || 0, sp = it.span || 1;
+    let sw = 0; for (let k = c; k < Math.min(cols.length, c+sp); k++) sw += cw[k] + (k > c ? cs : 0);
+    return place(it, xs[c], ys[r], sw, rh[r]);
+  });
+  return {panel:{x:px, y:py, w:pw, h:ph}, rects};
+}
+
+function layWrap(p, items){
+  const horiz = p.o !== 'V', is = p.is || 0, ls = p.ls || 0;
+  const avail = horiz ? (p.w ?? SW) : (p.h ?? SH);
+  const size = it => ({w: p.iw ?? dw(it), h: p.ih ?? dh(it)});
+  const lines = []; let cur = {list:[], main:0, cross:0};
+  items.forEach((it, i) => {
+    const s = size(it), m = horiz ? s.w : s.h, c = horiz ? s.h : s.w;
+    if (cur.list.length && cur.main + is + m > avail){ lines.push(cur); cur = {list:[], main:0, cross:0}; }
+    cur.main += (cur.list.length ? is : 0) + m; cur.cross = Math.max(cur.cross, c); cur.list.push({it, i, s});
+  });
+  if (cur.list.length) lines.push(cur);
+  const cMain = Math.max(0, ...lines.map(l => l.main));
+  const cCross = lines.reduce((s, l) => s + l.cross, 0) + ls * Math.max(0, lines.length-1);
+  const pw = p.w ?? (stretches(p.ha) ? SW : (horiz ? cMain : cCross));
+  const ph = p.h ?? (stretches(p.va) ? SH : (horiz ? cCross : cMain));
+  const px = at(p.ha, SW, pw), py = at(p.va, SH, ph);
+  const rects = []; let off = 0;
+  for (const l of lines){
+    let cur2 = 0;
+    for (const {it, i, s} of l.list){
+      const fixed = {...it, w: s.w, h: (it.h !== undefined || p.ih !== undefined || !horiz) ? s.h : undefined};
+      rects[i] = horiz ? place({...fixed, w: s.w}, px + cur2, py + off, s.w, l.cross)
+                       : place({...fixed, h: s.h}, px + off, py + cur2, l.cross, s.h);
+      cur2 += (horiz ? s.w : s.h) + is;
+    }
+    off += l.cross + ls;
+  }
+  return {panel:{x:px, y:py, w:pw, h:ph}, rects};
+}
+
+function layDock(p, items){
+  let r = {x:0, y:0, w:SW, h:SH}; const rects = [];
+  items.forEach((it, i) => {
+    const last = i === items.length - 1 && p.fill !== false;
+    if (last){ rects[i] = place(it, r.x, r.y, r.w, r.h); return; }
+    const d = it.dock || 'Left';
+    if (d === 'Left'){ const w = dw(it); rects[i] = place(it, r.x, r.y, w, r.h); r = {x:r.x+w, y:r.y, w:r.w-w, h:r.h}; }
+    else if (d === 'Right'){ const w = dw(it); rects[i] = place(it, r.x+r.w-w, r.y, w, r.h); r = {...r, w:r.w-w}; }
+    else if (d === 'Top'){ const h = dh(it); rects[i] = place(it, r.x, r.y, r.w, h); r = {x:r.x, y:r.y+h, w:r.w, h:r.h-h}; }
+    else { const h = dh(it); rects[i] = place(it, r.x, r.y+r.h-h, r.w, h); r = {...r, h:r.h-h}; }
+  });
+  return {panel:{x:0, y:0, w:SW, h:SH}, rects};
+}
+function layUniform(p, items){
+  const c = p.cols || 3, rws = Math.ceil(items.length / c), cw = SW / c, ch = SH / rws;
+  return {panel:{x:0, y:0, w:SW, h:SH}, rects: items.map((it, i) => place(it, (i % c) * cw, Math.floor(i / c) * ch, cw, ch))};
+}
+function layCanvas(p, items){
+  return {panel:{x:0, y:0, w:SW, h:SH}, rects: items.map(it => ({x:it.left||0, y:it.top||0, w:dw(it), h:dh(it)}))};
+}
+function layout(v){
+  const items = Array.from({length:v.n}, (_, i) => ({...v.base, ...(v.items[i] || {})}));
+  const p = v.panel;
+  const f = {StackPanel:layStack, Grid:layGrid, WrapPanel:layWrap, DockPanel:layDock, UniformGrid:layUniform, Canvas:layCanvas}[p.t];
+  return {...f(p, items), items};
+}
+
+/* axis arrows: main in green, cross in blue. ax is H, H-rev, V or V-rev (the direction of the main axis) */
+function axisSVG(ax){
+  const horiz = ax.startsWith('H'), rev = ax.endsWith('rev');
+  const line = (x1, y1, x2, y2, cls) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="${cls}" marker-end="url(#a${cls})"/>`;
+  let main, cross;
+  if (horiz){
+    main  = rev ? line(SW-20, SH+18, 20, SH+18, 'm') : line(20, SH+18, SW-20, SH+18, 'm');
+    cross = line(SW+18, 20, SW+18, SH-20, 'c');
+  } else {
+    main  = rev ? line(SW+18, SH-20, SW+18, 20, 'm') : line(SW+18, 20, SW+18, SH-20, 'm');
+    cross = line(20, SH+18, SW-20, SH+18, 'c');
+  }
+  return `<svg class="axes" width="${VW}" height="${VH}"><defs>
+    <marker id="am" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#34d399"/></marker>
+    <marker id="ac" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#60a5fa"/></marker>
+    </defs>${main}${cross}</svg>`;
+}
+
+function buildVisual(v){
+  const L = layout(v), r = n => Math.round(n);
+  const kids = L.items.map((it, i) => {
+    const q = L.rects[i];
+    return `<div class="it" style="left:${q.x}px;top:${q.y}px;width:${Math.max(0,q.w)}px;height:${Math.max(0,q.h)}px;background:var(--c${i%6+1})">` +
+           `<b>${it.txt || i+1}</b><small>${r(q.w)} x ${r(q.h)}</small></div>`;
+  }).join('');
+  const p = L.panel;
+  return `<div class="sim"><div class="frame">` +
+         `<div class="panel" style="left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${p.h}px"><span class="pl">${v.panel.t}</span></div>` +
+         kids + `</div>` + (v.ax ? axisSVG(v.ax) : '') +
+         (v.tag ? `<div class="tag">${v.tag}</div>` : '') + `</div>`;
+}
+
+/* scale the 640 x 350 picture to the pane */
+function fit(){
+  const sim = stage.firstElementChild; if (!sim) return;
+  const k = Math.min(stage.clientWidth / VW, stage.clientHeight / VH, 2);
+  sim.style.transform = `scale(${k})`;
+  sim.style.marginRight = `${VW*(k-1)}px`; sim.style.marginBottom = `${VH*(k-1)}px`;
+}
+addEventListener('resize', fit);
+
+/* F# / XML / shell highlighter (dark) */
+function highlight(src, lang){
+  const esc = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  if (lang === 'sh') return src.split('\n').map(l => {
+    const m = l.match(/^(\S+)(\s+\S+)?(.*)$/);
+    return m ? `<span class="sel">${esc(m[1])}</span><span class="cls">${esc(m[2]||'')}</span><span class="pu">${esc(m[3])}</span>` : esc(l);
+  }).join('\n');
+  if (lang === 'xml') return esc(src).replace(/(&lt;\/?)([\w.]+)/g,'<span class="pu">$1</span><span class="sel">$2</span>')
+                                      .replace(/([\w]+)(=)(&quot;|")([^"]*)(")/g,'<span class="pr">$1</span>$2<span class="st">"$4"</span>')
+                                      .replace(/&gt;/g,'<span class="pu">&gt;</span>');
+  return src.split('\n').map(line => {
+    let cm = '', code = line; const ci = code.indexOf('//');
+    if (ci >= 0 && !/"[^"]*\/\/[^"]*"/.test(code)){ cm = code.slice(ci); code = code.slice(0, ci); }
+    const strs = [];
+    let h = esc(code).replace(/\$?"[^"]*"/g, m => { strs.push(m); return '\u0001' + String.fromCharCode(97 + strs.length - 1) + '\u0002'; });
+    if (/^\s*#/.test(h)) return `<span class="cm">${h}</span>`;
+    h = h.replace(/\b(let|open|type|namespace|module|match|with|fun|for|in|yield|if|then|else|rec|inherit|override|member|do|as|not)\b/g, '<span class="kw">$1</span>')
+         .replace(/\b([A-Z][A-Za-z0-9]*)\.([a-z][A-Za-z0-9]*)\b/g, '<span class="cls">$1</span>.<span class="pr">$2</span>')
+         .replace(/\b([A-Z][A-Za-z0-9]*)\.([A-Z][A-Za-z0-9]*)\b/g, '<span class="cls">$1</span>.<span class="en">$2</span>')
+         .replace(/(^|[^\w#"])(\d+(\.\d+)?)\b/g, '$1<span class="vl">$2</span>');
+    h = h.replace(/\u0001(.)\u0002/g, (_, c) => `<span class="st">${strs[c.charCodeAt(0) - 97]}</span>`);
+    return h + (cm ? `<span class="cm">${esc(cm)}</span>` : '');
+  }).join('\n');
+}
+
+const HINT = 'Tap the centre of the screen to see the code';
+const clearTimers = () => { timers.forEach(clearTimeout); timers.forEach(clearInterval); timers = []; };
+
+function renderParagraph(s, idx){
+  const last = idx === s.p.length-1;
+  bodyEl.innerHTML = `<p>${s.p[idx]}${last && s.code ? `<span class="hint">${HINT}</span>`:''}</p>`;
+  $('para-dots').innerHTML = s.p.length>1 ? s.p.map((_,i)=>`<b class="${i===idx?'on':''}"></b>`).join('') : '';
+}
+
+function show(i, dir){
+  clearTimers(); token++; stopSpeech();
+  cur = Math.max(0, Math.min(S.length-1, i));
+  history.replaceState(null,'','#'+(cur+1));
+  const s = S[cur];
+  $('count').textContent = `${cur+1} / ${S.length}`;
+  $('bar').style.width = ((cur+1)/S.length*100)+'%';
+  closeCode();
+
+  // visual
+  stage.classList.add('out');
+  setTimeout(()=>{ stage.innerHTML = buildVisual(s.v); fit(); stage.classList.remove('out'); }, 180);
+
+  // title flies in from the right
+  titleEl.classList.remove('fly'); void titleEl.offsetWidth;
+  titleEl.textContent = s.t;
+  titleEl.classList.add('fly');
+  bodyEl.innerHTML = ''; $('para-dots').innerHTML='';
+
+  const start = 750; // text follows the title
+  if (s.b){
+    // short text: bullet points appear one at a time; each is read aloud as it appears
+    const items = s.b.slice();
+    if (s.code) items.push(HINT);
+    const my = token;
+    timers.push(setTimeout(()=>{
+      bodyEl.innerHTML = '<ul></ul>';
+      const ul = bodyEl.firstChild;
+      const step = k => {
+        if (my!==token || k>=items.length) return;
+        const li = document.createElement('li');
+        li.innerHTML = items[k];
+        if (s.code && k===items.length-1) li.className = 'hint';
+        li.style.animationDelay = '0s';
+        ul.appendChild(li);
+        if (k+1<items.length) prefetch(items[k+1]);
+        const next = () => timers.push(setTimeout(()=>step(k+1), 350));
+        if (!say(items[k], next)) timers.push(setTimeout(()=>step(k+1), 550));
+      };
+      step(0);
+    }, start));
+  } else {
+    // long text: one paragraph at a time; cycle every 30 s if more than one
+    frame = 0;
+    timers.push(setTimeout(()=>{
+      renderParagraph(s, 0); speakCurrent();
+      if (s.p.length > 1){
+        timers.push(setInterval(()=>{ frame = (frame+1) % s.p.length; renderParagraph(s, frame); stopSpeech(); speakCurrent(); }, CYCLE_MS));
+      }
+    }, start));
+  }
+}
+
+function openCode(){
+  const s = S[cur]; if (!s.code) return;
+  $('code').innerHTML = highlight(s.code, s.lang); $('langname').textContent = ({sh:'terminal', xml:'project file'})[s.lang] || 'F# / Avalonia.FuncUI';
+  overlay.classList.add('show'); codeOpen = true;
+}
+function closeCode(){ overlay.classList.remove('show'); codeOpen = false; }
+
+$('snd').addEventListener('click', e => {
+  e.stopPropagation();
+  soundOn = !soundOn;
+  try { localStorage.setItem('avfunc-sound', soundOn?'on':'off'); } catch(err){}
+  setSoundUI();
+  if (!soundOn) stopSpeech();
+  else speakCurrent();
+});
+/* re-read what is currently on screen (used when sound is switched back on) */
+function speakCurrent(){
+  const s = S[cur];
+  if (s.b){ const lis=[...bodyEl.querySelectorAll('li')]; if (lis.length) say(lis[lis.length-1].textContent); }
+  else if (s.p && bodyEl.textContent) say(s.p[frame] + (frame===s.p.length-1 && s.code ? '. '+HINT : ''));
+}
+
+/* tap zones: left 30% = previous, centre 40% = code, right 30% = next */
+function onTap(x){
+  const w = innerWidth;
+  if (x < w*0.3) show(cur-1);
+  else if (x > w*0.7) show(cur+1);
+  else codeOpen ? closeCode() : openCode();
+}
+/* Touch + mouse instead of click: iOS Safari does not deliver click to non-interactive page areas, and
+   browsers cancel pointer events once a horizontal drag starts, whereas touchend always arrives.
+   A short press is a tap (left / centre / right zone); a quick horizontal drag is a swipe. */
+let down = null, lastTouch = 0;
+function gestureStart(e, pt){
+  if (e.target.closest('#snd')) { down = null; return; }
+  down = { x:pt.clientX, y:pt.clientY, t:Date.now() };
+}
+function gestureEnd(pt){
+  if (!down) return;
+  const dx = pt.clientX - down.x, dy = pt.clientY - down.y, d = down;
+  down = null;
+  if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.5) show(cur + (dx < 0 ? 1 : -1)); // swipe left = next
+  else if (Math.hypot(dx, dy) < 12 && Date.now() - d.t < 700) onTap(pt.clientX);
+}
+addEventListener('touchstart', e => { lastTouch = Date.now(); if (e.touches.length>1) down=null; else gestureStart(e, e.changedTouches[0]); }, {passive:true});
+addEventListener('touchend',   e => { lastTouch = Date.now(); gestureEnd(e.changedTouches[0]); }, {passive:true});
+addEventListener('touchcancel', () => { down = null; });
+// mouse (ignore the emulated mouse events a touch generates)
+addEventListener('mousedown', e => { if (Date.now()-lastTouch > 800) gestureStart(e, e); });
+addEventListener('mouseup',   e => { if (Date.now()-lastTouch > 800) gestureEnd(e); });
+addEventListener('contextmenu', e => e.preventDefault());
+addEventListener('keydown', e => {
+  if (e.key==='ArrowRight'||e.key==='PageDown') show(cur+1);
+  else if (e.key==='ArrowLeft'||e.key==='PageUp') show(cur-1);
+  else if (e.key===' '||e.key==='Enter'||e.key==='c') { e.preventDefault(); codeOpen?closeCode():openCode(); }
+  else if (e.key==='Escape') closeCode();
+});
+
+setSoundUI();
+const startAt = parseInt(location.hash.slice(1),10);
+show(isNaN(startAt) ? 0 : startAt-1);
+</script>
+</body>
+</html>
