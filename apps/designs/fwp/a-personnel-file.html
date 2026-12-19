@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SafeAI: ARM, HR for your AI agents (design A, personnel file)</title>
+<meta name="description" content="ARM gives every AI agent a role, goals, appraisals and a development plan, and shows your whole agent workforce on one dashboard.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<style>
+  /* Design A: personnel file. Agents are handled like staff records: ruled ledger paper, ink, an approval stamp.
+     Palette: ledger #EEF1EA, ink #1E2A3A, rule #A9BED3, approved #2F6B4F, marker #F2D94E, paper #FBFCF9 */
+  :root {
+    --ledger: #EEF1EA; --paper: #FBFCF9; --ink: #1E2A3A; --ink-2: #4A5868; --rule: #A9BED3;
+    --approved: #2F6B4F; --marker: #F2D94E; --warn: #9A4A12;
+    --display: "Archivo", system-ui, sans-serif; --body: "Source Serif 4", Georgia, serif;
+    --measure: 66ch;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--ledger); color: var(--ink); font: 400 1.0625rem/1.65 var(--body); }
+  a { color: inherit; }
+  :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+  .wrap { width: min(1120px, 100% - 2.5rem); margin-inline: auto; }
+
+  /* masthead */
+  .top { border-bottom: 2px solid var(--ink); background: var(--paper); }
+  .top .wrap { display: flex; align-items: center; gap: 2rem; min-height: 72px; flex-wrap: wrap; }
+  .brand { font: 800 1.35rem/1 var(--display); font-stretch: 125%; text-decoration: none; letter-spacing: -0.01em; }
+  .brand small { font: 500 .8rem/1 var(--display); font-stretch: 100%; color: var(--ink-2); margin-left: .5rem; }
+  nav.main { display: flex; gap: 1.5rem; margin-left: auto; flex-wrap: wrap; }
+  nav.main a { font: 600 .95rem/1 var(--display); text-decoration: none; padding: .5rem 0; border-bottom: 3px solid transparent; }
+  nav.main a[aria-current="page"] { border-bottom-color: var(--ink); }
+  .demo-link { font: 700 .9rem/1 var(--display); padding: .65rem 1rem; border: 2px solid var(--ink); text-decoration: none; display: inline-flex; gap: .5rem; align-items: center; }
+  .demo-link .soon { font-weight: 500; color: var(--ink-2); }
+
+  section.screen { display: none; padding: clamp(2.5rem, 6vw, 5rem) 0; }
+  section.screen.is-active { display: block; }
+  h1, h2, h3 { font-family: var(--display); line-height: 1.05; margin: 0; }
+  h1 { font-size: clamp(2.4rem, 4.6vw, 3.9rem); font-weight: 800; font-stretch: 112%; letter-spacing: -0.02em; }
+  h2 { font-size: clamp(1.8rem, 3.6vw, 2.6rem); font-weight: 750; font-stretch: 108%; letter-spacing: -0.01em; }
+  h3 { font-size: 1.15rem; font-weight: 700; }
+  p { max-width: var(--measure); margin: 0 0 1rem; }
+  .lead { font-size: 1.25rem; color: var(--ink-2); margin-top: 1.25rem; }
+
+  /* home hero: the copy on the left, an agent's personnel record on the right */
+  .hero { display: grid; grid-template-columns: 1.05fr .95fr; gap: clamp(2rem, 5vw, 4.5rem); align-items: center; }
+  .actions { display: flex; gap: 1rem; flex-wrap: wrap; margin-top: 2rem; }
+  .btn { font: 700 1rem/1 var(--display); padding: 1rem 1.4rem; text-decoration: none; border: 2px solid var(--ink); background: var(--ink); color: var(--paper); cursor: pointer; }
+  .btn.ghost { background: transparent; color: var(--ink); }
+
+  .record { background: var(--paper); border: 2px solid var(--ink); position: relative; box-shadow: 10px 10px 0 var(--rule); }
+  .record header { display: flex; justify-content: space-between; align-items: baseline; padding: 1rem 1.25rem; border-bottom: 2px solid var(--ink); gap: 1rem; }
+  .record header h2 { font-size: 1.1rem; font-stretch: 100%; }
+  .record header span { font: 500 .85rem/1 var(--display); color: var(--ink-2); }
+  .fields { display: grid; grid-template-columns: 9rem 1fr; }
+  .fields dt, .fields dd { margin: 0; padding: .7rem 1.25rem; border-bottom: 1px solid var(--rule); }
+  .fields dt { font: 600 .85rem/1.4 var(--display); color: var(--ink-2); }
+  .fields dd { font: 500 .98rem/1.4 var(--display); }
+  .goal { display: flex; justify-content: space-between; gap: 1rem; }
+  .goal + .goal { margin-top: .35rem; }
+  .goal b { font-weight: 700; }
+  .hl { background: linear-gradient(transparent 55%, var(--marker) 55%); }
+  .stamp { position: absolute; right: 1.25rem; bottom: 1.1rem; transform: rotate(-8deg); border: 3px solid var(--approved); color: var(--approved);
+           font: 800 1rem/1 var(--display); font-stretch: 118%; padding: .45rem .7rem; opacity: 0; animation: stamp .5s 1s cubic-bezier(.2,1.6,.4,1) forwards; }
+  @keyframes stamp { from { opacity: 0; transform: rotate(-8deg) scale(1.8); } to { opacity: .92; transform: rotate(-8deg) scale(1); } }
+  .record footer { padding: 1rem 1.25rem 4.25rem; font-size: .95rem; color: var(--ink-2); }
+
+  .facts { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 2px solid var(--ink); margin-top: clamp(3rem, 7vw, 5rem); }
+  .facts div { padding: 1.5rem 1.5rem 0 0; }
+  .facts div + div { padding-left: 1.5rem; border-left: 1px solid var(--rule); }
+  .facts p { font-size: 1rem; color: var(--ink-2); margin: .5rem 0 0; }
+
+  /* product */
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(2rem, 5vw, 4rem); margin-top: 3rem; }
+  .form-sheet { background: var(--paper); border: 2px solid var(--ink); padding: 1.5rem; }
+  .form-sheet h3 { margin-bottom: 1rem; }
+  .ruled { list-style: none; padding: 0; margin: 0; }
+  .ruled li { border-bottom: 1px solid var(--rule); padding: .75rem 0; display: grid; grid-template-columns: 10rem 1fr; gap: 1rem; }
+  .ruled li b { font: 700 .95rem/1.4 var(--display); }
+  .dash { margin-top: 3.5rem; background: var(--paper); border: 2px solid var(--ink); }
+  .dash table { width: 100%; border-collapse: collapse; font: 500 .95rem/1.3 var(--display); }
+  .dash caption { text-align: left; padding: 1rem 1.25rem; font: 700 1.1rem/1 var(--display); border-bottom: 2px solid var(--ink); }
+  .dash th, .dash td { text-align: left; padding: .7rem 1.25rem; border-bottom: 1px solid var(--rule); }
+  .dash th { color: var(--ink-2); font-weight: 600; font-size: .85rem; }
+  .state { font-weight: 700; }
+  .state.ok { color: var(--approved); } .state.stall { color: var(--warn); }
+  .note { font-size: .9rem; color: var(--ink-2); margin-top: .75rem; }
+
+  /* about */
+  .about { display: grid; grid-template-columns: .9fr 1.1fr; gap: clamp(2rem, 5vw, 4rem); }
+  .placeholder { border: 2px dashed var(--rule); padding: 1.25rem; color: var(--ink-2); font-size: .95rem; }
+
+  /* enquiry */
+  form.enquiry { background: var(--paper); border: 2px solid var(--ink); max-width: 720px; margin-top: 2rem; }
+  .row { display: grid; grid-template-columns: 11rem 1fr; border-bottom: 1px solid var(--rule); }
+  .row label, .row legend { font: 600 .92rem/1.3 var(--display); padding: 1rem 1.25rem; color: var(--ink-2); }
+  .row input, .row textarea, .row select { font: 500 1rem/1.4 var(--display); border: 0; background: transparent; padding: 1rem 1.25rem; color: var(--ink); width: 100%; }
+  .row textarea { min-height: 8rem; resize: vertical; }
+  .row:focus-within { background: #F6F8F2; }
+  .row input:focus, .row textarea:focus, .row select:focus { outline: none; }
+  .row:focus-within label { color: var(--ink); }
+  fieldset.row { margin: 0; padding: 0; border: 0; border-bottom: 1px solid var(--rule); }
+  .choices { display: flex; flex-wrap: wrap; gap: .5rem; padding: .8rem 1.25rem; }
+  .choices label { padding: .45rem .8rem; border: 1.5px solid var(--ink); cursor: pointer; color: var(--ink); font-size: .9rem; }
+  .choices input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .choices input:checked + span { text-decoration: underline 3px var(--marker); }
+  .choices label:has(input:checked) { background: var(--ink); color: var(--paper); }
+  .choices label:has(input:focus-visible) { outline: 3px solid var(--ink); outline-offset: 2px; }
+  .form-end { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 1.25rem; flex-wrap: wrap; }
+  .error { color: var(--warn); font: 600 .9rem/1.3 var(--display); padding: 0 1.25rem .9rem 12.25rem; display: none; }
+  .row.invalid + .error { display: block; }
+  .sent { display: none; padding: 2rem 1.25rem; }
+  .sent.show { display: block; }
+
+  footer.site { border-top: 2px solid var(--ink); padding: 2rem 0 3rem; font: 500 .9rem/1.5 var(--display); color: var(--ink-2); }
+  footer.site .wrap { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+
+  @media (max-width: 860px) {
+    .hero, .split, .about { grid-template-columns: 1fr; }
+    .facts { grid-template-columns: 1fr; }
+    .facts div + div { padding-left: 0; border-left: 0; border-top: 1px solid var(--rule); margin-top: 1rem; }
+    .row { grid-template-columns: 1fr; }
+    .row label, .row legend { padding-bottom: 0; }
+    .error { padding-left: 1.25rem; }
+    .ruled li { grid-template-columns: 1fr; gap: .25rem; }
+    nav.main { margin-left: 0; width: 100%; }
+  }
+  @media (prefers-reduced-motion: reduce) { .stamp { animation: none; opacity: .92; } html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#home">SafeAI<small>makers of ARM</small></a>
+    <nav class="main" aria-label="Main">
+      <a href="#home">Home</a>
+      <a href="#arm">ARM</a>
+      <a href="#about">About</a>
+      <a href="#enquire">Contact</a>
+    </nav>
+    <a class="demo-link" href="#arm-demo" aria-disabled="true" title="The live demo opens here when it is ready">Live demo <span class="soon">coming soon</span></a>
+  </div>
+</header>
+
+<main>
+  <!-- FW-001: says in one screen what SafeAI and ARM do -->
+  <section class="screen" id="home" aria-labelledby="home-h">
+    <div class="wrap">
+      <div class="hero">
+        <div>
+          <h1 id="home-h">Every AI agent you run deserves a personnel file.</h1>
+          <p class="lead">ARM gives each agent a role, goals and regular appraisals, then shows how your whole agent workforce is doing on one dashboard.</p>
+          <div class="actions">
+            <a class="btn" href="#enquire">Ask for a demo</a>
+            <a class="btn ghost" href="#arm">See how ARM works</a>
+          </div>
+        </div>
+        <article class="record" aria-label="Example ARM record for one agent">
+          <header><h2>softtouch-backend-developer</h2><span>Agent record</span></header>
+          <dl class="fields">
+            <dt>Role</dt><dd>Backend developer, softtouch</dd>
+            <dt>Reports to</dt><dd>CTO agent</dd>
+            <dt>Goals this week</dt>
+            <dd>
+              <div class="goal"><span>Close nsh stories</span><b>5 of 6</b></div>
+              <div class="goal"><span>Gate tests passing first time</span><b class="hl">83%</b></div>
+              <div class="goal"><span>Stalls over 2 hours</span><b>0</b></div>
+            </dd>
+            <dt>Last heartbeat</dt><dd>4 minutes ago</dd>
+            <dt>Next step</dt><dd>Development plan: smaller commits</dd>
+          </dl>
+          <footer>Appraisal, week 50: meets goals.</footer>
+          <div class="stamp" aria-hidden="true">Appraised</div>
+        </article>
+      </div>
+      <div class="facts">
+        <div><h3>A record for each agent</h3><p>Role, goals, metrics, feedback and a development plan, the way an HR system keeps them for people.</p></div>
+        <div><h3>One view of the workforce</h3><p>Who is working, who has stalled and which alerts need you, across every team.</p></div>
+        <div><h3>Reported through an API</h3><p>Agents write their own records to ARM, so nothing depends on log files a script might change.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FW-002: HR workflows for agents and the operational dashboard, with a screenshot -->
+  <section class="screen" id="arm" aria-labelledby="arm-h">
+    <div class="wrap">
+      <h1 id="arm-h">ARM, the Agent Resource Manager</h1>
+      <p class="lead">The HR workflows that already work for people, applied to the agents doing your work.</p>
+      <div class="split">
+        <div class="form-sheet">
+          <h3>HR workflows for agents</h3>
+          <ul class="ruled">
+            <li><b>Goals</b><span>Set weekly goals per agent and track them against real results.</span></li>
+            <li><b>Appraisals</b><span>Run appraisal periods and keep every agent's history in one place.</span></li>
+            <li><b>Feedback</b><span>Record what went well and what to change, attributed to whoever said it.</span></li>
+            <li><b>Development plans</b><span>Agree the next improvement and check it happened.</span></li>
+            <li><b>Reports</b><span>Weekly and monthly summaries for the people who answer for the agents.</span></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Built from how we run our own agents</h2>
+          <p>SafeAI runs a working factory of AI agents across four companies. ARM is the system we needed to manage them: one place to see each agent's goals and results instead of reading handoff notes and log files.</p>
+          <p>Each agent reports through ARM's API with its own key, so every record says which agent wrote it.</p>
+        </div>
+      </div>
+      <figure class="dash" id="arm-demo">
+        <table>
+          <caption>The operational dashboard (screenshot placeholder)</caption>
+          <thead><tr><th scope="col">Agent</th><th scope="col">Company</th><th scope="col">Status</th><th scope="col">Last event</th></tr></thead>
+          <tbody>
+            <tr><td>dash-frontend-developer</td><td>dash</td><td class="state ok">Active</td><td>4 min ago</td></tr>
+            <tr><td>softtouch-backend-developer</td><td>softtouch</td><td class="state ok">Active</td><td>12 min ago</td></tr>
+            <tr><td>awfo-backend-developer</td><td>awfo</td><td class="state stall">Stalled 26 h</td><td>yesterday</td></tr>
+          </tbody>
+        </table>
+        <figcaption class="note" style="padding:0 1.25rem 1rem">The live demo opens here when ARM's demo build is ready. Until then this link says "coming soon".</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- FW-003: who is behind ARM -->
+  <section class="screen" id="about" aria-labelledby="about-h">
+    <div class="wrap about">
+      <div>
+        <h1 id="about-h">About SafeAI</h1>
+        <p class="lead">We build tools for teams that run AI agents, starting with the one we use every day.</p>
+      </div>
+      <div>
+        <p>SafeAI is part of a group of companies whose day-to-day work is done by AI agents: developers, testers, architects and the managers who review them. Running that many agents taught us that they need what any workforce needs: clear roles, goals, honest appraisals and someone who notices when work stalls.</p>
+        <p>ARM is how we do that. We use it first, and we offer it to teams in the same position.</p>
+        <div class="placeholder">Founder and team details go here (names, photos, short bios). To be supplied by the CEO.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FW-004: enquiry form (Fluent Forms in WordPress; here a static mock with the same fields and messages) -->
+  <section class="screen" id="enquire" aria-labelledby="enq-h">
+    <div class="wrap">
+      <h1 id="enq-h">Ask about ARM</h1>
+      <p class="lead">Tell us who you are and what you would like. We read every enquiry and reply by email.</p>
+      <form class="enquiry" novalidate>
+        <div class="row"><label for="a-name">Your name</label><input id="a-name" name="name" autocomplete="name" required></div>
+        <div class="row"><label for="a-org">Organisation</label><input id="a-org" name="organisation" autocomplete="organization" required></div>
+        <div class="row" id="a-email-row"><label for="a-email">Work email</label><input id="a-email" name="email" type="email" autocomplete="email" required aria-describedby="a-email-err"></div>
+        <p class="error" id="a-email-err">Enter an email address like name@company.com.</p>
+        <fieldset class="row">
+          <legend>You are asking about</legend>
+          <div class="choices">
+            <label><input type="radio" name="topic" value="demo" checked><span>A demo</span></label>
+            <label><input type="radio" name="topic" value="pilot"><span>A pilot</span></label>
+            <label><input type="radio" name="topic" value="pricing"><span>Pricing</span></label>
+            <label><input type="radio" name="topic" value="partnership"><span>A partnership</span></label>
+          </div>
+        </fieldset>
+        <div class="row"><label for="a-msg">Message</label><textarea id="a-msg" name="message" placeholder="How many agents do you run, and what do you need to know about them?"></textarea></div>
+        <div class="form-end"><span class="note">Stored in our WordPress enquiry list. Never shared.</span><button class="btn" type="submit">Send enquiry</button></div>
+        <div class="sent" role="status"><h2>Enquiry sent</h2><p>Thank you. We have your enquiry and will reply to the email you gave.</p></div>
+      </form>
+    </div>
+  </section>
+</main>
+
+<footer class="site">
+  <div class="wrap"><span>SafeAI Labs, www.safeailabs.co.uk</span><span>Design A: personnel file</span></div>
+</footer>
+
+<script>
+  // Screen switching for the mock: one page per hash, like the WordPress menu.
+  const screens = [...document.querySelectorAll("section.screen")];
+  function show() {
+    const id = (location.hash || "#home").slice(1);
+    const target = screens.find((s) => s.id === id) || screens.find((s) => s.querySelector("#" + CSS.escape(id))) || screens[0];
+    screens.forEach((s) => s.classList.toggle("is-active", s === target));
+    document.querySelectorAll("nav.main a").forEach((a) => {
+      if (a.hash === "#" + target.id) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+    });
+    if (id !== target.id) document.getElementById(id)?.scrollIntoView(); else window.scrollTo(0, 0);
+  }
+  addEventListener("hashchange", show); show();
+
+  // Enquiry: reject a bad email with a message, confirm a good one (FW-004).
+  const form = document.querySelector("form.enquiry");
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const email = form.email, row = document.getElementById("a-email-row");
+    const ok = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim());
+    row.classList.toggle("invalid", !ok);
+    email.setAttribute("aria-invalid", String(!ok));
+    if (!ok) { email.focus(); return; }
+    form.querySelectorAll(".row, .form-end, .error").forEach((el) => (el.hidden = true));
+    form.querySelector(".sent").classList.add("show");
+  });
+</script>
+</body>
+</html>

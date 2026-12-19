@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SafeAI: ARM, see your AI agent workforce at a glance (design B, roster board)</title>
+<meta name="description" content="ARM shows which AI agents are working, which have stalled and which need you, and keeps each agent's goals and appraisals.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  /* Design B: roster board. ARM's operational view is the hero: a shift roster whose colours are the agents' states.
+     Palette: slate #1C2731, panel #24323E, line #3A4B5A, chalk #E7EDF2, muted #9FB0BF,
+     states (information, never decoration): working #4CC38A, stalled #F0B429, blocked #F2665E */
+  :root {
+    --slate: #1C2731; --panel: #24323E; --line: #3A4B5A; --chalk: #E7EDF2; --muted: #9FB0BF;
+    --working: #4CC38A; --stalled: #F0B429; --blocked: #F2665E;
+    --board: "Barlow Condensed", "Arial Narrow", sans-serif; --body: "Barlow", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--slate); color: var(--chalk); font: 400 1.0625rem/1.6 var(--body); }
+  a { color: inherit; }
+  :focus-visible { outline: 3px solid var(--stalled); outline-offset: 3px; }
+  .wrap { width: min(1180px, 100% - 2.5rem); margin-inline: auto; }
+
+  .top .wrap { display: flex; align-items: center; gap: 2rem; min-height: 76px; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
+  .brand { font: 700 1.6rem/1 var(--board); text-decoration: none; }
+  nav.main { display: flex; gap: 1.75rem; margin-left: auto; flex-wrap: wrap; }
+  nav.main a { font: 500 1rem/1 var(--body); text-decoration: none; color: var(--muted); padding: .5rem 0; }
+  nav.main a[aria-current="page"] { color: var(--chalk); box-shadow: inset 0 -2px var(--chalk); }
+  .demo-link { font: 600 .95rem/1 var(--body); padding: .7rem 1.1rem; border-radius: 999px; border: 1px solid var(--line); text-decoration: none; color: var(--muted); }
+
+  section.screen { display: none; padding: clamp(2.5rem, 6vw, 4.5rem) 0 clamp(3rem, 7vw, 6rem); }
+  section.screen.is-active { display: block; }
+  h1, h2, h3 { font-family: var(--board); margin: 0; line-height: 1; }
+  h1 { font-size: clamp(2.6rem, 5.6vw, 4.6rem); font-weight: 700; letter-spacing: -0.01em; max-width: 18ch; }
+  h2 { font-size: clamp(1.9rem, 3.6vw, 2.8rem); font-weight: 700; }
+  h3 { font-size: 1.45rem; font-weight: 600; }
+  p { max-width: 64ch; margin: 0 0 1rem; }
+  .lead { font-size: 1.2rem; color: var(--muted); margin-top: 1.25rem; max-width: 52ch; }
+  .intro { display: block; }
+  .actions { display: flex; gap: .75rem; flex-wrap: wrap; margin-top: 1.75rem; }
+  .btn { font: 600 1rem/1 var(--body); padding: 1rem 1.5rem; border-radius: 999px; border: 1px solid var(--chalk); background: var(--chalk); color: var(--slate); text-decoration: none; cursor: pointer; }
+  .btn.ghost { background: transparent; color: var(--chalk); border-color: var(--line); }
+
+  /* the roster: the one memorable element */
+  .roster { margin-top: clamp(2.5rem, 5vw, 3.5rem); background: var(--panel); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  .roster-head { display: flex; justify-content: space-between; align-items: center; padding: 1rem 1.5rem; border-bottom: 1px solid var(--line); gap: 1rem; flex-wrap: wrap; }
+  .roster-head h2 { font-size: 1.5rem; }
+  .legend { display: flex; gap: 1.25rem; font-size: .9rem; color: var(--muted); flex-wrap: wrap; }
+  .legend span::before, .st::before { content: ""; display: inline-block; width: .6rem; height: .6rem; border-radius: 50%; margin-right: .45rem; background: currentColor; vertical-align: .05rem; }
+  .legend .w { color: var(--working); } .legend .s { color: var(--stalled); } .legend .b { color: var(--blocked); }
+  .roster table { width: 100%; border-collapse: collapse; }
+  .roster th { font: 600 .85rem/1 var(--body); color: var(--muted); text-align: left; padding: .8rem 1.5rem; border-bottom: 1px solid var(--line); }
+  .roster td { padding: .9rem 1.5rem; border-bottom: 1px solid var(--line); font: 500 1.35rem/1.1 var(--board); }
+  .roster tr:last-child td { border-bottom: 0; }
+  .roster td.sub { font: 400 .95rem/1.3 var(--body); color: var(--muted); }
+  .st { font: 600 1.2rem/1 var(--board); white-space: nowrap; }
+  .st.w { color: var(--working); } .st.s { color: var(--stalled); } .st.b { color: var(--blocked); }
+  .roster tbody tr { animation: flip .45s both; }
+  .roster tbody tr:nth-child(2) { animation-delay: .08s; } .roster tbody tr:nth-child(3) { animation-delay: .16s; }
+  .roster tbody tr:nth-child(4) { animation-delay: .24s; } .roster tbody tr:nth-child(5) { animation-delay: .32s; }
+  @keyframes flip { from { opacity: 0; transform: rotateX(70deg); } to { opacity: 1; transform: none; } }
+  .roster-foot { padding: .9rem 1.5rem; font-size: .9rem; color: var(--muted); border-top: 1px solid var(--line); }
+
+  .three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2.5rem; margin-top: clamp(3rem, 6vw, 4.5rem); }
+  .three p { color: var(--muted); margin-top: .6rem; }
+
+  /* product: the workflows as a week in an agent's working life */
+  .week { margin-top: 3rem; display: grid; grid-template-columns: repeat(5, 1fr); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  .week div { padding: 1.4rem; background: var(--panel); }
+  .week div + div { border-left: 1px solid var(--line); }
+  .week b { display: block; font: 600 .9rem/1 var(--body); color: var(--muted); margin-bottom: .6rem; }
+  .week h3 { margin-bottom: .5rem; }
+  .week p { font-size: .97rem; color: var(--muted); margin: 0; }
+  .twocol { display: grid; grid-template-columns: 1fr 1fr; gap: 3rem; margin-top: 4rem; }
+
+  .about { display: grid; grid-template-columns: .85fr 1.15fr; gap: 3rem; }
+  .placeholder { border: 1px dashed var(--line); border-radius: 10px; padding: 1.25rem; color: var(--muted); font-size: .95rem; }
+
+  form.enquiry { margin-top: 2.5rem; max-width: 760px; display: grid; gap: 1.25rem; }
+  .field label, .field legend { display: block; font: 600 .95rem/1.2 var(--body); margin-bottom: .5rem; }
+  .field input, .field textarea { width: 100%; font: 400 1.05rem/1.4 var(--body); color: var(--chalk); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: .9rem 1rem; }
+  .field textarea { min-height: 8.5rem; resize: vertical; }
+  .field input:focus, .field textarea:focus { outline: 2px solid var(--chalk); outline-offset: 1px; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; }
+  fieldset.field { border: 0; padding: 0; margin: 0; }
+  .choices { display: flex; flex-wrap: wrap; gap: .6rem; }
+  .choices label { margin: 0; padding: .6rem 1rem; border: 1px solid var(--line); border-radius: 999px; cursor: pointer; font-weight: 500; }
+  .choices input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .choices label:has(input:checked) { background: var(--chalk); color: var(--slate); border-color: var(--chalk); }
+  .choices label:has(input:focus-visible) { outline: 3px solid var(--stalled); outline-offset: 2px; }
+  .error { color: var(--blocked); font-size: .92rem; margin: .45rem 0 0; display: none; }
+  .field.invalid input { border-color: var(--blocked); }
+  .field.invalid .error { display: block; }
+  .form-end { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; color: var(--muted); font-size: .92rem; }
+  .sent { display: none; border: 1px solid var(--working); border-radius: 14px; padding: 1.5rem; }
+  .sent.show { display: block; }
+  .sent h2 { color: var(--working); }
+
+  footer.site .wrap { border-top: 1px solid var(--line); padding: 2rem 0 3rem; display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; color: var(--muted); font-size: .92rem; }
+
+  @media (max-width: 900px) {
+    .intro, .three, .twocol, .about, .pair { grid-template-columns: 1fr; }
+    .week { grid-template-columns: 1fr; }
+    .week div + div { border-left: 0; border-top: 1px solid var(--line); }
+    .roster .hide-sm { display: none; }
+    nav.main { margin-left: 0; width: 100%; }
+  }
+  @media (prefers-reduced-motion: reduce) { .roster tbody tr { animation: none; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#home">SafeAI</a>
+    <nav class="main" aria-label="Main">
+      <a href="#home">Home</a>
+      <a href="#arm">ARM</a>
+      <a href="#about">About</a>
+      <a href="#enquire">Contact</a>
+    </nav>
+    <a class="demo-link" href="#arm" aria-disabled="true" title="The live demo opens here when it is ready">Live demo: coming soon</a>
+  </div>
+</header>
+
+<main>
+  <section class="screen" id="home" aria-labelledby="home-h">
+    <div class="wrap">
+      <div class="intro">
+        <div>
+          <h1 id="home-h">Know which of your AI agents are working right now.</h1>
+          <p class="lead">ARM is the shift roster for your agent workforce: who is busy, who has stalled, who is blocked, and how each one is doing against its goals.</p>
+        </div>
+        <div class="actions">
+          <a class="btn" href="#enquire">Ask for a demo</a>
+          <a class="btn ghost" href="#arm">How ARM works</a>
+        </div>
+      </div>
+
+      <div class="roster" role="region" aria-labelledby="roster-h">
+        <div class="roster-head">
+          <h2 id="roster-h">Agent roster, this morning</h2>
+          <div class="legend" aria-hidden="true"><span class="w">Working</span><span class="s">Stalled</span><span class="b">Blocked</span></div>
+        </div>
+        <table>
+          <thead><tr><th scope="col">Agent</th><th scope="col" class="hide-sm">Team</th><th scope="col">State</th><th scope="col" class="hide-sm">Goals this week</th></tr></thead>
+          <tbody>
+            <tr><td>dash-frontend-developer</td><td class="sub hide-sm">dash</td><td><span class="st w">Working</span></td><td class="sub hide-sm">6 of 6 stories closed</td></tr>
+            <tr><td>softtouch-backend-developer</td><td class="sub hide-sm">softtouch</td><td><span class="st w">Working</span></td><td class="sub hide-sm">5 of 6, gate tests 83% first time</td></tr>
+            <tr><td>arm-qa-engineer</td><td class="sub hide-sm">safeai</td><td><span class="st w">Working</span></td><td class="sub hide-sm">Writing tests for story 19</td></tr>
+            <tr><td>awfo-backend-developer</td><td class="sub hide-sm">awfo</td><td><span class="st s">Stalled 26 h</span></td><td class="sub hide-sm">No progress since yesterday</td></tr>
+            <tr><td>quilaa-architect</td><td class="sub hide-sm">safeai</td><td><span class="st b">Blocked</span></td><td class="sub hide-sm">Waiting for a decision from the CEO</td></tr>
+          </tbody>
+        </table>
+        <p class="roster-foot">An example of ARM's dashboard. Your roster fills from the records your agents send to ARM.</p>
+      </div>
+
+      <div class="three">
+        <div><h3>Spot stalls early</h3><p>An agent that stops making progress is flagged within hours, not when someone reads the logs.</p></div>
+        <div><h3>Judge agents on results</h3><p>Goals, appraisals and feedback for each agent, the way you already manage people.</p></div>
+        <div><h3>Records agents write themselves</h3><p>Agents report through ARM's API, so the record keeps working when your scripts change.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="screen" id="arm" aria-labelledby="arm-h">
+    <div class="wrap">
+      <h1 id="arm-h">ARM, the Agent Resource Manager</h1>
+      <p class="lead">An operational dashboard on top, proven HR workflows underneath, all applied to AI agents.</p>
+      <div class="week" aria-label="How ARM follows an agent through a week">
+        <div><b>Monday</b><h3>Goals</h3><p>Each agent gets this week's goals.</p></div>
+        <div><b>Every hour</b><h3>Roster</h3><p>Its state and latest work show on the dashboard.</p></div>
+        <div><b>When it happens</b><h3>Alerts</h3><p>A stall or a blocker raises an alert you can acknowledge and resolve.</p></div>
+        <div><b>Friday</b><h3>Appraisal</h3><p>Results against goals, with feedback attached.</p></div>
+        <div><b>Next week</b><h3>Plan</h3><p>One improvement to make, checked the week after.</p></div>
+      </div>
+      <div class="twocol">
+        <div>
+          <h2>Built from our own agent factory</h2>
+          <p>SafeAI runs dozens of AI agents across four companies. Before ARM, knowing how one agent was doing meant reading handoff notes, heartbeats and logs. ARM is the system we built to replace that, and we use it every day.</p>
+        </div>
+        <div>
+          <h2>Try it in your browser</h2>
+          <p>The live demo runs ARM with sample agents, entirely in your browser. It opens from the "Live demo" link at the top of every page when it is ready.</p>
+          <a class="btn ghost" href="#enquire">Tell me when the demo is live</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="screen" id="about" aria-labelledby="about-h">
+    <div class="wrap about">
+      <div>
+        <h1 id="about-h">About SafeAI</h1>
+        <p class="lead">Tools for teams that run AI agents, made by a team that runs them.</p>
+      </div>
+      <div>
+        <p>Our group's day-to-day work is done by AI agents: developers, testers, architects and the managers who check their work. Running them taught us that an agent workforce needs what any workforce needs: clear roles, goals, honest appraisals and someone who notices when work stops.</p>
+        <p>ARM is how we provide that. We are its first user, and we offer it to teams facing the same problem.</p>
+        <div class="placeholder">Founder and team details go here (names, photos, short bios). To be supplied by the CEO.</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="screen" id="enquire" aria-labelledby="enq-h">
+    <div class="wrap">
+      <h1 id="enq-h">Ask about ARM</h1>
+      <p class="lead">Tell us about the agents you run. We read every enquiry and reply by email.</p>
+      <form class="enquiry" novalidate>
+        <div class="pair">
+          <div class="field"><label for="b-name">Your name</label><input id="b-name" name="name" autocomplete="name" required></div>
+          <div class="field"><label for="b-org">Organisation</label><input id="b-org" name="organisation" autocomplete="organization" required></div>
+        </div>
+        <div class="field" id="b-email-field"><label for="b-email">Work email</label><input id="b-email" name="email" type="email" autocomplete="email" required aria-describedby="b-email-err"><p class="error" id="b-email-err">Enter an email address like name@company.com.</p></div>
+        <fieldset class="field">
+          <legend>You are asking about</legend>
+          <div class="choices">
+            <label><input type="radio" name="topic" value="demo" checked>A demo</label>
+            <label><input type="radio" name="topic" value="pilot">A pilot</label>
+            <label><input type="radio" name="topic" value="pricing">Pricing</label>
+            <label><input type="radio" name="topic" value="partnership">A partnership</label>
+          </div>
+        </fieldset>
+        <div class="field"><label for="b-msg">Message</label><textarea id="b-msg" name="message" placeholder="How many agents do you run, and what do you need to know about them?"></textarea></div>
+        <div class="form-end"><span>Stored in our enquiry list. Never shared.</span><button class="btn" type="submit">Send enquiry</button></div>
+      </form>
+      <div class="sent" role="status"><h2>Enquiry sent</h2><p>Thank you. We have your enquiry and will reply to the email you gave.</p></div>
+    </div>
+  </section>
+</main>
+
+<footer class="site"><div class="wrap"><span>SafeAI Labs, www.safeailabs.co.uk</span><span>Design B: roster board</span></div></footer>
+
+<script>
+  const screens = [...document.querySelectorAll("section.screen")];
+  function show() {
+    const id = (location.hash || "#home").slice(1);
+    const target = screens.find((s) => s.id === id) || screens[0];
+    screens.forEach((s) => s.classList.toggle("is-active", s === target));
+    document.querySelectorAll("nav.main a").forEach((a) => {
+      if (a.hash === "#" + target.id) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+    });
+    window.scrollTo(0, 0);
+  }
+  addEventListener("hashchange", show); show();
+
+  const form = document.querySelector("form.enquiry");
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const email = form.email, field = document.getElementById("b-email-field");
+    const ok = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim());
+    field.classList.toggle("invalid", !ok);
+    email.setAttribute("aria-invalid", String(!ok));
+    if (!ok) { email.focus(); return; }
+    form.hidden = true;
+    document.querySelector(".sent").classList.add("show");
+  });
+</script>
+</body>
+</html>

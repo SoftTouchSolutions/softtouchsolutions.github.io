@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>fwp: three design directions for the SafeAI website</title>
+<meta name="robots" content="noindex">
+<style>
+  body { margin: 0; font: 400 1rem/1.6 system-ui, sans-serif; color: #1f2933; background: #f5f7fa; }
+  main { width: min(1200px, 100% - 2rem); margin: 2.5rem auto 4rem; }
+  h1 { font-size: 1.8rem; margin: 0 0 .5rem; }
+  p { max-width: 70ch; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem; margin-top: 2rem; }
+  article { background: #fff; border: 1px solid #d9e2ec; border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; }
+  .frame { height: 340px; overflow: hidden; border-bottom: 1px solid #d9e2ec; position: relative; }
+  .frame iframe { width: 1280px; height: 1020px; border: 0; transform: scale(.3); transform-origin: 0 0; pointer-events: none; }
+  .body { padding: 1rem 1.25rem 1.25rem; display: flex; flex-direction: column; gap: .5rem; flex: 1; }
+  h2 { font-size: 1.15rem; margin: 0; }
+  .body p { margin: 0; font-size: .95rem; color: #52606d; }
+  .links { margin-top: auto; padding-top: .75rem; display: flex; gap: .9rem; flex-wrap: wrap; font-size: .92rem; }
+  .links a { color: #1d4ed8; }
+  dl { display: grid; grid-template-columns: 5.5rem 1fr; gap: .2rem .75rem; margin: .25rem 0 0; font-size: .9rem; }
+  dt { font-weight: 600; color: #3e4c59; } dd { margin: 0; color: #52606d; }
+  @media (max-width: 980px) { .grid { grid-template-columns: 1fr; } .frame { height: 300px; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>fwp: three design directions for www.safeailabs.co.uk</h1>
+  <p>Each direction has the four MVP screens from the fwp PRD (home, ARM product, about SafeAI, enquiry form) and the "Live demo, coming soon" link. Use the menu inside each design to move between screens. The enquiry form checks the email address and shows the confirmation, but sends nothing.</p>
+  <div class="grid">
+    <article>
+      <div class="frame"><iframe src="a-personnel-file.html" title="Design A preview" loading="lazy" tabindex="-1" scrolling="no"></iframe></div>
+      <div class="body">
+        <h2>A. Personnel file</h2>
+        <p>Agents treated like staff records. The hero is one agent's personnel record, stamped "Appraised".</p>
+        <dl><dt>Feel</dt><dd>Ledger paper, ink, an approval stamp</dd><dt>Type</dt><dd>Archivo (wide) with Source Serif 4</dd><dt>Best if</dt><dd>The HR idea is the hook</dd></dl>
+        <div class="links"><a href="a-personnel-file.html#home">Home</a><a href="a-personnel-file.html#arm">ARM</a><a href="a-personnel-file.html#about">About</a><a href="a-personnel-file.html#enquire">Contact</a></div>
+      </div>
+    </article>
+    <article>
+      <div class="frame"><iframe src="b-roster-board.html" title="Design B preview" loading="lazy" tabindex="-1" scrolling="no"></iframe></div>
+      <div class="body">
+        <h2>B. Roster board</h2>
+        <p>ARM's live dashboard leads. The hero is an agent roster whose colours are states: working, stalled, blocked.</p>
+        <dl><dt>Feel</dt><dd>Dark slate operations board</dd><dt>Type</dt><dd>Barlow Condensed with Barlow</dd><dt>Best if</dt><dd>Visibility and stalls are the hook</dd></dl>
+        <div class="links"><a href="b-roster-board.html#home">Home</a><a href="b-roster-board.html#arm">ARM</a><a href="b-roster-board.html#about">About</a><a href="b-roster-board.html#enquire">Contact</a></div>
+      </div>
+    </article>
+    <article>
+      <div class="frame"><iframe src="c-org-chart.html" title="Design C preview" loading="lazy" tabindex="-1" scrolling="no"></iframe></div>
+      <div class="body">
+        <h2>C. Org chart</h2>
+        <p>People and agents in one organisation. The hero is an org chart: ochre for people, teal for agents, one agent flagged as stalled.</p>
+        <dl><dt>Feel</dt><dd>Light, structured, approachable</dd><dt>Type</dt><dd>Bricolage Grotesque with Atkinson Hyperlegible</dd><dt>Best if</dt><dd>Managers new to agents are the audience</dd></dl>
+        <div class="links"><a href="c-org-chart.html#home">Home</a><a href="c-org-chart.html#arm">ARM</a><a href="c-org-chart.html#about">About</a><a href="c-org-chart.html#enquire">Contact</a></div>
+      </div>
+    </article>
+  </div>
+  <p style="margin-top:2rem;font-size:.9rem;color:#52606d">Example data (agent names, goals, stall hours) comes from akww's own agents on 12 Dec 2026. Team details on the About page are placeholders for the CEO to fill.</p>
+</main>
+</body>
+</html>
