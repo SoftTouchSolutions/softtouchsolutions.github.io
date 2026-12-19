@@ -369,54 +369,77 @@ function fetchWav(text){
   }
   return wavCache.get(key);
 }
+/* clips are loaded before they are needed, so text and voice start together.
+   Only the latest few stay loaded: browsers cap the number of audio elements. */
+const clips = new Map();
+function load(html){
+  const name = (window.NARRATION||{})[plain(html)];
+  if (!name) return null;
+  let a = clips.get(name);
+  if (a) clips.delete(name);                    // re-insert as newest
+  else { a = new Audio('audio/'+name); a.preload = 'auto'; }
+  clips.set(name, a);
+  for (const [k, old] of clips){
+    if (clips.size <= 16) break;
+    if (old !== audio){ old.removeAttribute('src'); old.load(); clips.delete(k); }
+  }
+  return a;
+}
+function preload(i){
+  const s = S[i];
+  if (s && soundOn) (s.b ? s.b.concat(s.code ? HINT : []) : s.p).forEach(load);
+}
 function prefetch(html){
-  const clip = (window.NARRATION||{})[plain(html)];
-  if (clip){ fetch('audio/'+clip).catch(()=>{}); return; }   // warm the HTTP cache
+  if (load(html)) return;
   if (!serverDown && soundOn) fetchWav(html).catch(()=>{});
 }
 function stopSpeech(){
   if (TTS) speechSynthesis.cancel();
-  if (audio){ audio.onended = audio.onerror = null; audio.pause(); audio = null; }
+  if (audio){ audio.onended = audio.onerror = audio.onplaying = null; audio.pause(); audio = null; }
 }
-function sayBrowser(html, done){
+function sayBrowser(html, done, started){
   if (!TTS) return false;
   const u = new SpeechSynthesisUtterance(plain(html));
   if (voice){ u.voice = voice; u.lang = voice.lang; }
-  u.rate = 0.95; u.onend = done; u.onerror = done;
+  u.rate = 0.95; u.onstart = started || null; u.onend = done; u.onerror = done;
   speechSynthesis.speak(u);
   return true;
 }
-function say(html, onDone){
+/* onStart fires when the voice is actually heard; onDone when it ends */
+function say(html, onDone, onStart){
   const my = token;
   const done = () => { if (my===token && onDone) onDone(); };
+  const started = () => { if (my===token && onStart) onStart(); };
   if (!soundOn) return false;
   // 1. pre-rendered clip (audio/, made by build-audio.py): works anywhere, e.g. GitHub Pages
-  const clip = (window.NARRATION||{})[plain(html)];
-  if (clip){
+  const a = load(html);
+  if (a){
     stopSpeech();
-    const a = audio = new Audio('audio/'+clip);
+    audio = a; a.currentTime = 0;
+    a.onplaying = started;
     a.onended = done;
-    a.onerror = () => { audio = null; narrationBroken = true; if (!sayLive(html, done)) done(); };
-    a.play().catch(() => a.onerror());
+    a.onerror = () => { audio = null; narrationBroken = true; if (!sayLive(html, done, started)) done(); };
+    a.play().catch(() => a.onerror && a.onerror());
     return true;
   }
-  return sayLive(html, done);
+  return sayLive(html, done, started);
 }
 /* 2. live local server (same engine as the Stop hook), 3. the browser's own voice */
-function sayLive(html, done0){
+function sayLive(html, done0, started){
   const my = token;
   const done = () => { if (my===token && done0) done0(); };
-  if (serverDown) return sayBrowser(html, done);
+  if (serverDown) return sayBrowser(html, done, started);
   fetchWav(html).then(url => {
     if (my!==token || !soundOn) return;
     stopSpeech();
     audio = new Audio(url);
+    audio.onplaying = started || null;
     audio.onended = done;
     audio.onerror = done;
     audio.play().catch(()=>done());
   }).catch(() => {
     serverDown = true;               // local server not running: use the browser voice from now on
-    if (my===token && soundOn && !sayBrowser(html, done)) done();
+    if (my===token && soundOn && !sayBrowser(html, done, started)) done();
   });
   return true;
 }
@@ -504,7 +527,7 @@ function show(i, dir){
   titleEl.classList.add('fly');
   bodyEl.innerHTML = ''; $('para-dots').innerHTML='';
 
-  const start = 750; // text follows the title
+  const start = 450; // text follows the title
   if (s.b){
     // short text: bullet points appear one at a time; each is read aloud as it appears
     const items = s.b.slice();
@@ -519,13 +542,16 @@ function show(i, dir){
         li.innerHTML = items[k];
         if (s.code && k===items.length-1) li.className = 'hint';
         li.style.animationDelay = '0s';
-        ul.appendChild(li);
         if (k+1<items.length) prefetch(items[k+1]);
-        const next = () => timers.push(setTimeout(()=>step(k+1), 350));
-        if (!say(items[k], next)) timers.push(setTimeout(()=>step(k+1), 550));
+        let shown = false;
+        const reveal = () => { if (!shown && my===token){ shown = true; ul.appendChild(li); } };
+        const next = () => { reveal(); timers.push(setTimeout(()=>step(k+1), 150)); };
+        if (say(items[k], next, reveal)) timers.push(setTimeout(reveal, 900));   // never leave text waiting on audio
+        else { reveal(); timers.push(setTimeout(()=>step(k+1), 550)); }
       };
       step(0);
     }, start));
+    preload(cur); preload(cur+1);
   } else {
     // long text: one paragraph at a time; cycle every 30 s if more than one
     frame = 0;

@@ -1,0 +1,832 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>React + Tailwind Front-End Tutorial</title>
+<style>
+  :root{
+    --bg:#0b1220; --panel:#111a2e; --text:#f4f7fb; --muted:#9fb0cc; --accent:#facc15;
+    /* box-model colours, as in browser DevTools */
+    --margin:#f6b26b; --border:#ffd966; --padding:#93c47d; --content:#6fa8dc;
+    --fs: clamp(15px, 2.7vmin, 32px);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{touch-action:pan-y;height:100%;background:var(--bg);color:var(--text);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;
+    -webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+  #app{position:fixed;inset:0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:100%}
+  @media (orientation:portrait){ #app{grid-template-columns:100%;grid-template-rows:42% 58%} }
+
+  /* ---------- visual pane ---------- */
+  #visual{display:flex;align-items:center;justify-content:center;padding:3vmin;min-height:0;
+    background:radial-gradient(circle at 30% 30%,#16233f,#0b1220 70%)}
+  #stage{width:100%;height:100%;display:flex;align-items:center;justify-content:center;
+    transition:opacity .35s,transform .35s}
+  #stage.out{opacity:0;transform:scale(.96)}
+  #stage svg{width:100%;height:100%;font-family:ui-monospace,Menlo,Consolas,monospace}
+  svg .m{fill:rgba(246,178,107,.16);stroke:var(--margin);stroke-width:1;stroke-dasharray:4 3}
+  svg .bd{fill:rgba(255,217,102,.25);stroke:var(--border);stroke-width:1.5}
+  svg .pd{fill:rgba(147,196,125,.30)}
+  svg .ct{fill:rgba(111,168,220,.38)}
+  svg .hi .ct{fill:rgba(250,204,21,.45)} svg .hi .bd{stroke:#fff;stroke-width:2.5}
+  svg .bad .ct{fill:rgba(248,113,113,.45)} svg .bad .bd{stroke:#f87171}
+  svg .good .ct{fill:rgba(52,211,153,.45)} svg .good .bd{stroke:#34d399}
+  svg .dim{opacity:.35}
+  svg text{fill:var(--text);font-size:13px;text-anchor:middle;dominant-baseline:middle}
+  svg text.s{font-size:10.5px;fill:#c3d0e8}
+  svg text.h{font-size:15px;font-weight:800;fill:var(--accent)}
+  svg text.l{text-anchor:start}
+  svg .ar{stroke:var(--muted);stroke-width:2;fill:none;marker-end:url(#tip)}
+  svg g.step{opacity:0;animation:appear .5s ease forwards}
+  svg g.flash{animation:flash 2.4s ease-in-out infinite}
+  svg g.pulse{animation:pulse 1.8s ease-in-out infinite}
+  svg g.move{animation:move 3.2s ease-in-out infinite alternate}
+  svg g.spin{animation:spin 1.6s linear infinite;transform-box:fill-box;transform-origin:center}
+  @keyframes appear{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  @keyframes flash{0%,55%,100%{filter:none}70%{filter:brightness(2.2)}}
+  @keyframes pulse{50%{opacity:.45}}
+  @keyframes move{0%,15%{transform:translate(0,0)}85%,100%{transform:translate(var(--dx,0),var(--dy,0))}}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @media (prefers-reduced-motion:reduce){ svg g{animation:none!important;opacity:1} }
+
+  /* ---------- text pane ---------- */
+  #textpane{position:relative;display:flex;flex-direction:column;min-height:0;
+    padding:4vmin 4vmin 7vmin;overflow:hidden;background:var(--bg)}
+  #sec{color:var(--muted);font-size:clamp(12px,1.9vmin,18px);text-transform:uppercase;letter-spacing:.08em;margin-bottom:1vmin}
+  #title{font-size:calc(var(--fs)*1.4);line-height:1.12;font-weight:800;color:var(--accent);margin-bottom:2vmin}
+  #title.fly{animation:fly .7s cubic-bezier(.2,.9,.2,1) both}
+  @keyframes fly{from{transform:translateX(110vw);opacity:0}to{transform:none;opacity:1}}
+  #body{font-size:var(--fs);line-height:1.38;overflow:auto;flex:1;min-height:0}
+  #body ul{list-style:none}
+  #body li{position:relative;padding-left:1.3em;margin-bottom:.6em;opacity:0;animation:rise .55s ease forwards}
+  #body li::before{content:"";position:absolute;left:0;top:.5em;width:.55em;height:.55em;border-radius:50%;background:var(--accent)}
+  @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+  code{font-family:ui-monospace,Menlo,Consolas,monospace;background:#1c2946;color:#7dd3fc;
+    padding:.05em .3em;border-radius:6px;font-size:.9em;overflow-wrap:anywhere}
+  li.hint{color:var(--accent);font-weight:700}
+  #body li.hint::before{background:transparent;content:"👆";width:auto;height:auto;top:0;border-radius:0}
+  #dots{position:absolute;left:4vmin;right:4vmin;bottom:2.2vmin;display:flex;justify-content:space-between;
+    color:var(--muted);font-size:clamp(12px,2vmin,18px)}
+  #bar{position:absolute;left:0;bottom:0;height:4px;background:var(--accent);transition:width .4s}
+
+  /* ---------- code overlay ---------- */
+  #overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+    background:rgba(0,0,0,.82);opacity:0;visibility:hidden;transition:opacity .3s,visibility 0s .3s;z-index:20}
+  #overlay.show{opacity:1;visibility:visible;transition:opacity .3s}
+  #codebox{width:min(94vw,900px);max-height:90vh;overflow:auto;background:#0d1117;border:1px solid #30363d;
+    border-radius:16px;padding:3vmin 3.5vmin;transform:scale(.05);opacity:0;
+    transition:transform .35s cubic-bezier(.2,.9,.25,1.1),opacity .3s}
+  #overlay.show #codebox{transform:scale(1);opacity:1}
+  #codehead{color:#8b949e;font:600 clamp(12px,2vmin,18px) system-ui;margin-bottom:1.6vmin;
+    display:flex;justify-content:space-between;gap:1em}
+  pre{font:500 clamp(12px,2.3vmin,23px)/1.55 ui-monospace,"Cascadia Code",Menlo,Consolas,monospace;
+    color:#e6edf3;white-space:pre-wrap;overflow-wrap:anywhere;tab-size:2}
+  .cm{color:#8b949e;font-style:italic} .st{color:#a5d6ff} .kw{color:#ff7b72} .vl{color:#ffa657} .tg{color:#7ee787}
+
+  #snd,#menu{position:fixed;top:max(10px,env(safe-area-inset-top));z-index:30;width:clamp(40px,6vmin,58px);
+    height:clamp(40px,6vmin,58px);border-radius:50%;border:1px solid #3b4b6b;background:rgba(11,18,32,.75);
+    color:var(--text);cursor:pointer;display:flex;align-items:center;justify-content:center}
+  #snd{right:max(10px,env(safe-area-inset-right))}
+  #menu{left:max(10px,env(safe-area-inset-left));font-size:22px}
+  #snd svg{width:58%;height:58%} #snd .off{display:none} #snd.muted .on{display:none}
+  #snd.muted .off{display:block} #snd.muted{color:var(--muted)}
+  #toc{position:fixed;inset:0;z-index:25;display:none;overflow:auto;background:rgba(5,9,18,.96);padding:80px 6vw 40px}
+  #toc.show{display:block}
+  #toc button{display:block;width:100%;text-align:left;margin:6px 0;padding:14px 18px;border-radius:12px;
+    border:1px solid #3b4b6b;background:var(--panel);color:var(--text);font-size:18px;cursor:pointer}
+  button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+</style>
+</head>
+<body>
+<div id="app">
+  <section id="visual"><div id="stage"></div></section>
+  <section id="textpane">
+    <div id="sec"></div>
+    <h1 id="title"></h1>
+    <div id="body"></div>
+    <div id="dots"><span id="count"></span><span id="help">← → move · space code</span></div>
+    <div id="bar"></div>
+  </section>
+</div>
+<button id="menu" aria-label="Contents" title="Contents">☰</button>
+<button id="snd" aria-label="Toggle narration" title="Narration on/off">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M11 5 6 9H2v6h4l5 4z" fill="currentColor"/>
+    <g class="on"><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></g>
+    <g class="off"><path d="m16 9 6 6M22 9l-6 6"/></g>
+  </svg></button>
+<nav id="toc" aria-label="Contents"></nav>
+<div id="overlay"><div id="codebox"><div id="codehead"><span>React / Tailwind</span><span>tap anywhere to close</span></div><pre id="code"></pre></div></div>
+
+<script src="audio/manifest.js"></script>
+<script>
+/* ============================================================
+   Picture helpers. Every picture is an SVG made of CSS boxes:
+   margin (orange dashes), border (yellow), padding (green), content (blue).
+   ============================================================ */
+const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const svg = (label, ...parts) =>
+  `<svg viewBox="0 0 400 300" role="img" aria-label="${esc(label)}"><defs><marker id="tip" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 10 5 0 10z" fill="#9fb0cc"/></marker></defs>${parts.join('')}</svg>`;
+/* group with an animation class; delay in seconds */
+const G = (cls, delay, ...parts) => `<g class="${cls}" style="animation-delay:${delay}s">${parts.join('')}</g>`;
+const M = (dx, dy, ...parts) => `<g class="move" style="--dx:${dx}px;--dy:${dy}px">${parts.join('')}</g>`;
+const T = (x, y, s, cls='') => `<text x="${x}" y="${y}" class="${cls}">${esc(s)}</text>`;
+const A = (x1,y1,x2,y2) => `<path class="ar" d="M${x1} ${y1} L${x2} ${y2}"/>`;
+const rect = (cls,x,y,w,h,r=4) => `<rect class="${cls}" x="${x}" y="${y}" width="${Math.max(0,w)}" height="${Math.max(0,h)}" rx="${r}"/>`;
+/* one box with all four layers. label may contain "|" for a second, smaller line */
+function B(x,y,w,h,label='',o={}){
+  const m=o.m??5, p=o.p??5, [a,b] = String(label).split('|');
+  return `<g class="${o.c||''}">` + (m?rect('m',x-m,y-m,w+2*m,h+2*m,6):'') + rect('bd',x,y,w,h)
+    + rect('pd',x+2,y+2,w-4,h-4,3) + rect('ct',x+2+p,y+2+p,w-4-2*p,h-4-2*p,2)
+    + T(x+w/2, y+h/2-(b?7:0), a) + (b?T(x+w/2,y+h/2+9,b,'s'):'') + '</g>';
+}
+/* boxes in a row / column */
+const row = (y,h,labels,o={}) => { const x=o.x??20, W=o.w??360, gap=o.gap??16, w=(W-gap*(labels.length-1))/labels.length;
+  return labels.map((l,i)=>G('step', .25*i, B(x+i*(w+gap), y, w, h, l, {...o, c:(o.cs||[])[i]||o.c}))).join(''); };
+/* numbered flow from top to bottom */
+function flow(label, steps, cs=[]){
+  const h = Math.min(54, (280 - 16*(steps.length-1))/steps.length), top = (300 - (h*steps.length+16*(steps.length-1)))/2;
+  return svg(label, ...steps.map((s,i)=>{ const y=top+i*(h+16);
+    return G('step', .45*i, (i?A(200,y-15,200,y-3):'') + B(40,y,320,h,s,{m:3,p:3,c:cs[i]||''})); }));
+}
+/* the classic box-model picture with a caption for each layer */
+function boxModel(title, m, b, p, c){
+  return svg(title,
+    T(200,14,title,'h'),
+    G('step',.1, rect('m',20,30,360,255,10), T(200,45,'margin: '+m,'s')),
+    G('step',.5, rect('bd',55,62,290,195,8), T(200,75,'border: '+b,'s')),
+    G('step',.9, rect('pd',82,90,236,142,6), T(200,104,'padding: '+p,'s')),
+    G('step',1.3, rect('ct',112,120,176,84,4), T(200,162,c)));
+}
+/* a component tree: parent on top, children below */
+function tree(label, parent, kids, cs=[], note=''){
+  const n=kids.length, w=Math.min(150,(360-18*(n-1))/n), x0=200-(n*w+18*(n-1))/2;
+  return svg(label, B(120,20,160,62,parent,{c:cs[0]||''}),
+    ...kids.map((k,i)=>{ const x=x0+i*(w+18);
+      return G('step',.3+.3*i, A(200,90,x+w/2,150), B(x,156,w,70,k,{c:cs[i+1]||''})); }),
+    T(200,266,note,'h'));
+}
+/* two ways side by side: red (avoid) and green (do) */
+const versus = (label, bad, good, note='') => svg(label,
+  G('step',.1, T(105,30,'avoid','h'), B(20,55,170,160,bad,{c:'bad'})),
+  G('step',.9, T(295,30,'do','h'), B(210,55,170,160,good,{c:'good'})),
+  T(200,260,note,'s'));
+/* a ladder of named values: [[name, detail, barWidth]] */
+const bars = (label, rows) => svg(label, ...rows.map(([n,d,w],i)=>{ const h=Math.min(50,250/rows.length), y=28+i*(h+14);
+  return G('step',.35*i, B(20,y,w,h,n,{m:3,p:3}), T(Math.max(w+32,200),y+h/2,d,'s l')); }));
+
+const HINT = 'Tap the centre of the screen to see the code';
+/* t = title, sec = chapter, b = bullets, v = picture, code = snippet, q = quiz questions taught */
+const S = [];
+let SEC = '';
+const add = (t, b, v, code, q=[]) => S.push({sec:SEC, t, b, v, code, q});
+
+/* ---------------------------------------------------------------- */
+SEC = 'Start here';
+add('React + Tailwind front-end',
+  ['Eight short chapters follow the preparation plan','Each picture is drawn with the CSS box model','Tap the centre for a snippet, the sides to move, ☰ for the contents'],
+  boxModel('every element is a box','space outside','the edge','space inside','content'),
+  `// A React element with Tailwind classes is still just a box\n<div className="m-4 border p-4">content</div>`);
+
+add('The box model',
+  ['<code>content</code>, then <code>padding</code>, then <code>border</code>, then <code>margin</code>','The DevTools box model and computed styles show the rendered sizes of any element','Use them to find real padding, margin and size'],
+  boxModel('DevTools > Elements > Computed','16px','1px','16px','288 x 48'),
+  `/* m-4  border  p-4  on a box */\n.card {\n  margin: 1rem;\n  border-width: 1px;\n  padding: 1rem;\n}`, [86]);
+
+/* ---------------------------------------------------------------- */
+SEC = '1 · React components and state';
+add('Composition',
+  ['Build small components and nest them','When the content varies, pass <code>children</code> or elements as props','That beats one giant component with a boolean for every variation'],
+  svg('a card with slots filled by children', B(30,25,340,250,'',{p:8}), T(200,48,'<Card>','h'),
+    G('step',.3, B(60,70,280,50,'header={<Title />}')), G('step',.7, B(60,135,280,75,'{children}',{c:'hi'})),
+    G('step',1.1, B(60,225,280,35,'footer={<Actions />}'))),
+  `function Card({ header, children, footer }) {\n  return (\n    <section className="rounded-lg border p-4">\n      {header}\n      {children}\n      {footer}\n    </section>\n  );\n}\n\n<Card header={<h2>Team</h2>} footer={<button>Add</button>}>\n  <MemberList />\n</Card>`, [1]);
+
+add('Props are read-only',
+  ['Data flows down from parent to child','A child must never mutate its props','To change something, the child calls a function the parent passed in'],
+  tree('props flow down, events go up','Parent|owns name',['Child|reads props.name'],[],'props down ↓   callbacks up ↑'),
+  `function Child({ name, onRename }) {\n  // name = 'x';            never do this\n  return <button onClick={() => onRename('Ada')}>{name}</button>;\n}`, [2]);
+
+add('State is a snapshot',
+  ['Each render sees one fixed value of state','Calling <code>setCount(count + 1)</code> twice with <code>count</code> 0 gives <b>1</b>: both read the same 0','Logging right after the setter prints the <b>current render\'s</b> value, not the new one'],
+  flow('one render, one snapshot',['render: count = 0','setCount(0 + 1)','setCount(0 + 1)  ← same 0','console.log(count) → 0','next render: count = 1'],['','','','bad','good']),
+  `const [count, setCount] = useState(0);\n\nfunction handleClick() {\n  setCount(count + 1); // 0 + 1\n  setCount(count + 1); // 0 + 1 again\n  console.log(count);  // still 0\n}                      // next render: 1`, [3,5]);
+
+add('Updater functions',
+  ['<code>setCount(c =&gt; c + 1)</code> receives the latest queued value','Call it twice and the count goes up by <b>2</b>','Use it whenever the next value depends on the previous one'],
+  flow('updates queue up',['count = 0','c => c + 1   gives 1','c => c + 1   gives 2','next render: count = 2'],['','hi','hi','good']),
+  `function addTwo() {\n  setCount(c => c + 1);\n  setCount(c => c + 1);\n}`, [4]);
+
+add('Lazy initial state',
+  ['<code>useState(build())</code> runs <code>build</code> on <b>every</b> render and throws the result away','<code>useState(() =&gt; build())</code> runs it only for the first render'],
+  versus('call versus function','useState(build())|runs every render','useState(() => build())|runs once'),
+  `// every render\nconst [rows, setRows] = useState(buildRows());\n\n// first render only\nconst [rows, setRows] = useState(() => buildRows());`, [6]);
+
+add('Updating objects',
+  ['State is compared by identity, so make a <b>new</b> object','Copy with spread, then override one field: <code>setUser({ ...user, name })</code>','Mutating the old object does not re-render'],
+  versus('mutate versus copy','user.name = x|same box, no render','{ ...user, name }|new box, renders'),
+  `const [user, setUser] = useState({ name: 'Ada', age: 36 });\n\nfunction rename(name) {\n  setUser({ ...user, name });\n}`, [7]);
+
+add('Derive, do not store',
+  ['If a value can be computed from props or state, compute it <b>during render</b>','A filtered list needs <code>users</code> and <code>query</code>, not its own state','The same goes for a total: no state, no effect to sync it'],
+  flow('derived data',['state: query   props: users','const visible = users.filter(…)','render visible'],['','good','']),
+  `function Search({ users }) {\n  const [query, setQuery] = useState('');\n  const visible = users.filter(u => u.name.includes(query));\n\n  // avoid:  const [total, setTotal] = useState(0);\n  //         useEffect(() => setTotal(a + b), [a, b]);\n  const total = a + b;\n}`, [8,108]);
+
+add('Lifting state up',
+  ['Two siblings need the same data?','Move the state to their <b>closest common parent</b>','Pass the value and a setter down'],
+  tree('shared state lives in the parent','Parent|const [q, setQ]',['SearchBox|value, onChange','Results|q'],['hi'],'one source of truth'),
+  `function Parent() {\n  const [q, setQ] = useState('');\n  return (\n    <>\n      <SearchBox value={q} onChange={setQ} />\n      <Results query={q} />\n    </>\n  );\n}`, [29]);
+
+/* ---------------------------------------------------------------- */
+SEC = '2 · Effects and refs';
+add('What an effect is for',
+  ['<code>useEffect</code> <b>synchronises with something outside React</b> after rendering','Examples: a subscription, a timer, a network connection','It is not for transforming data for display'],
+  flow('render then synchronise',['render (pure)','React updates the DOM','effect: connect to the outside world'],['','','hi']),
+  `useEffect(() => {\n  const socket = connect(roomId);\n  return () => socket.close();\n}, [roomId]);`, [9]);
+
+add('Dependencies and cleanup',
+  ['With <code>[]</code> the effect runs after mount and cleans up on unmount','Cleanup runs <b>before the effect runs again</b> and when the component <b>unmounts</b>','With <code>[id]</code> it re-runs whenever <code>id</code> changes'],
+  flow('effect lifecycle',['mount → effect(A)','id changes → cleanup(A)','effect(B)','unmount → cleanup(B)'],['good','bad','good','bad']),
+  `useEffect(() => {\n  start(id);\n  return () => stop(id); // before next run, and on unmount\n}, [id]);\n\nuseEffect(() => {\n  log('mounted');\n  return () => log('unmounted');\n}, []);`, [10,11]);
+
+add('Twice in development',
+  ['In Strict Mode React mounts, cleans up and mounts again','It is <b>checking that your cleanup is correct</b>','Production runs it once'],
+  flow('Strict Mode double run',['effect  (connect)','cleanup (disconnect)','effect  (connect) again'],['good','bad','good']),
+  `createRoot(root).render(\n  <StrictMode>\n    <App />\n  </StrictMode>\n);`, [12]);
+
+add('Stale closures',
+  ['An interval created once keeps the variables of <b>that</b> render','With <code>[]</code>, the callback sees the first <code>count</code>, 0, for ever','Fix it with an updater function, and clear the timer in cleanup'],
+  svg('callback holds an old snapshot', B(20,40,150,90,'render 1|count = 0',{c:'hi'}), G('step',.5,B(230,40,150,50,'render 2|count = 1')),
+    G('step',1,B(230,110,150,50,'render 3|count = 2')), G('flash',0, B(110,200,180,65,'setInterval|sees count = 0',{c:'bad'})), A(95,140,160,196)),
+  `// stuck at 0\nuseEffect(() => {\n  const id = setInterval(() => console.log(count), 1000);\n  return () => clearInterval(id);\n}, []);\n\n// correct update\nuseEffect(() => {\n  const id = setInterval(() => setCount(c => c + 1), 1000);\n  return () => clearInterval(id);\n}, []);`, [13]);
+
+add('Object dependencies',
+  ['Dependencies are compared by identity','An object literal made during render is new every time','So the effect runs <b>after every render</b>'],
+  svg('new object each render', row(50,70,['render 1|{ } #1','render 2|{ } #2','render 3|{ } #3']),
+    G('flash',0, B(90,190,220,60,'effect runs every time',{c:'bad'})), A(200,135,200,184)),
+  `const options = { roomId };           // new each render\nuseEffect(() => connect(options), [options]);\n\n// fix: depend on the primitive\nuseEffect(() => connect({ roomId }), [roomId]);`, [14]);
+
+add('Events, not effects',
+  ['Code that runs <b>because the user did something</b> belongs in the event handler','Buying, submitting, showing a toast: handler','Effects are for staying in sync, whatever caused the render'],
+  versus('where the purchase goes','useEffect watching|clicked flag','onClick={buy}|the click handler'),
+  `function Product({ id }) {\n  function handleBuy() {\n    postOrder(id);          // here\n    showToast('Ordered');\n  }\n  return <button onClick={handleBuy}>Buy</button>;\n}`, [15]);
+
+add('useRef',
+  ['A box whose <code>current</code> value survives renders','Assigning <code>ref.current</code> <b>does not re-render</b>: the value is simply stored','Attach a ref to an input and call <code>.focus()</code> after a click'],
+  svg('ref points at a DOM input', B(20,40,140,70,'ref|current'), M(0,0,A(170,75,232,75)), B(240,45,140,60,'<input>',{c:'hi'}),
+    G('step',.6, B(95,180,210,55,'click → ref.current.focus()'), A(250,175,305,115))),
+  `const inputRef = useRef(null);\n\nreturn (\n  <>\n    <input ref={inputRef} />\n    <button onClick={() => inputRef.current.focus()}>Edit</button>\n  </>\n);`, [16,17]);
+
+add('ref in React 19',
+  ['A function component receives <code>ref</code> as an <b>ordinary prop</b>','<code>forwardRef</code> is no longer needed'],
+  tree('ref passed like any prop','Parent|const ref = useRef()',['TextField|({ ref, ...props })'],[],'React 19'),
+  `function TextField({ ref, ...props }) {\n  return <input ref={ref} {...props} />;\n}\n\n<TextField ref={inputRef} />`, [18]);
+
+/* ---------------------------------------------------------------- */
+SEC = '3 · Forms, lists and keys';
+add('Controlled inputs',
+  ['Controlled means <code>value</code> comes from state and <code>onChange</code> updates it','<code>value</code> without <code>onChange</code> makes the field <b>read-only</b>, and React warns','Checkboxes use <code>checked</code> with <code>onChange</code>'],
+  svg('controlled input loop', B(130,20,140,55,'state'), G('step',.4, B(20,180,160,70,'<input value={s}>',{c:'hi'}), A(150,80,100,172)),
+    G('step',.9, B(220,180,160,70,'onChange|setS(…)'), A(186,215,214,215), A(300,172,250,82))),
+  `<input value={name} onChange={e => setName(e.target.value)} />\n\n<input value={name} />   {/* read-only + warning */}\n\n<input type="checkbox"\n       checked={agree}\n       onChange={e => setAgree(e.target.checked)} />`, [20,21,22]);
+
+add('Submitting a form',
+  ['A form submit reloads the page by default','Call <code>event.preventDefault()</code> in <code>onSubmit</code>'],
+  flow('submit flow',['user presses Enter','onSubmit(event)','event.preventDefault()','your code, no reload'],['','','hi','good']),
+  `function handleSubmit(event) {\n  event.preventDefault();\n  save(email);\n}\n\n<form onSubmit={handleSubmit}>…</form>`, [23]);
+
+add('Handlers: pass, do not call',
+  ['<code>onClick={remove(id)}</code> calls <code>remove</code> <b>during render</b>, not on click','Pass a function: <code>onClick={() =&gt; remove(id)}</code>'],
+  versus('call now versus call later','{remove(id)}|runs in render','{() => remove(id)}|runs on click'),
+  `<button onClick={() => remove(id)}>Remove</button>\n<button onClick={handleSave}>Save</button>   // no ()`, [24]);
+
+add('Conditional rendering',
+  ['<code>false</code>, <code>null</code> and <code>undefined</code> render nothing','But <code>0</code> is a number: <code>{items.length && &lt;List /&gt;}</code> shows <b>0</b> when empty','Compare instead: <code>items.length &gt; 0</code>'],
+  versus('the zero leak','{items.length && …}|shows: 0','{items.length > 0 && …}|shows nothing'),
+  `{items.length && <List />}       // renders 0\n{items.length > 0 && <List />}   // correct\n{items.length ? <List /> : <p>No items</p>}`, [25]);
+
+add('Keys',
+  ['A key tells React which item is which','Use a <b>stable id that is unique among siblings</b>','With index keys, reorder the list and typed values <b>stay at the position</b>, in the wrong row'],
+  svg('index keys after reorder', T(105,20,'before','h'), T(295,20,'after sort','h'),
+    B(30,45,150,55,'Ada|input: "hi"'), B(30,125,150,55,'Bob|input: ""'),
+    G('step',.6, B(220,45,150,55,'Bob|input: "hi"',{c:'bad'}), B(220,125,150,55,'Ada|input: ""',{c:'bad'})),
+    T(200,230,'key={index}: state follows the slot, not the person','s'), T(200,255,'key={user.id}: state follows the person','s')),
+  `{users.map(user => (\n  <li key={user.id}>\n    {user.name} <input />\n  </li>\n))}`, [26,27]);
+
+add('Reset state with a key',
+  ['A different <code>key</code> means a different component','<code>key={user.id}</code> throws away the old form state when the user changes'],
+  svg('new key, fresh box', G('step',.1,B(30,80,150,110,'key="ada"|draft: "…"')), M(0,0,A(188,135,215,135)), G('step',.8,B(225,80,150,110,'key="bob"|draft: empty',{c:'good'}))),
+  `<ProfileForm key={user.id} user={user} />`, [28]);
+
+add('useId',
+  ['Gives a unique, stable id per component instance','Use it to tie a <code>label</code> to an <code>input</code> in reusable components'],
+  tree('two instances, two ids','Form',['Field|id ":r1:"','Field|id ":r2:"'],[],'no clashes'),
+  `function Field({ label }) {\n  const id = useId();\n  return (\n    <>\n      <label htmlFor={id}>{label}</label>\n      <input id={id} />\n    </>\n  );\n}`, [30]);
+
+/* ---------------------------------------------------------------- */
+SEC = '4 · JavaScript you will need';
+add('filter, map, forEach',
+  ['<code>filter</code> returns a <b>new array</b> of matches; the original is unchanged','<code>map</code> returns a new array of elements, so JSX can render it','<code>forEach</code> returns nothing'],
+  svg('array boxes through filter and map', row(30,55,['25 paid','40 pending','15 paid']), G('step',.8,A(200,95,200,125), T(285,110,'filter paid','s')),
+    row(140,55,['25 paid','15 paid'],{x:80,w:240}), G('step',1.4,A(200,205,200,232), T(270,218,'map','s')), row(245,40,['<li/>','<li/>'],{x:80,w:240})),
+  `const paid = orders.filter(o => o.status === 'paid'); // new array\nconst rows = paid.map(o => <li key={o.id}>{o.amount}</li>);`, [31,38]);
+
+add('reduce',
+  ['Paid amounts 25 and 15 total <b>40</b>; the pending 40 is filtered out first','The initial <code>0</code> makes an empty array return 0 instead of throwing','With <b>strings</b>, <code>0 + "25" + "15"</code> gives <b>"02515"</b>'],
+  flow('reduce accumulates',['start: 0','0 + 25 = 25','25 + 15 = 40','strings: 0 + "25" + "15" = "02515"'],['','','good','bad']),
+  `const total = orders\n  .filter(o => o.status === 'paid')\n  .reduce((sum, o) => sum + o.amount, 0);      // 40\n\n[].reduce((s, x) => s + x, 0);                 // 0\n[].reduce((s, x) => s + x);                    // TypeError\n['25', '15'].reduce((s, x) => s + x, 0);       // "02515"`, [32,33,39]);
+
+add('??=, ?? and ||',
+  ['<code>??</code> falls back only for <code>null</code> or <code>undefined</code>','<code>||</code> falls back for any falsy value: with 0, <code>count || 10</code> is <b>10</b>, <code>count ?? 10</code> is <b>0</b>','<code>result[id] ??= []</code> assigns <code>[]</code> only if it is null or undefined'],
+  versus('or versus nullish','0 || 10|→ 10','0 ?? 10|→ 0'),
+  `const count = 0;\ncount || 10;   // 10\ncount ?? 10;   // 0\n\nresult[id] ??= [];        // only if null / undefined\nresult[id].push(order);`, [34,35]);
+
+add('Optional chaining and sort',
+  ['<code>user?.address?.city</code> gives <code>undefined</code>, with no error, when <code>address</code> is missing','<code>sort</code> reorders the array <b>in place</b>','So copy first: <code>[...users].sort()</code>'],
+  svg('missing link and copied array', row(30,60,['user','address ?','city'],{cs:['','dim','dim']}), T(200,115,'→ undefined','h'),
+    G('step',.7,B(30,160,150,60,'users (prop)')), M(0,0,A(190,190,215,190)), G('step',1.2,B(220,160,150,60,'[...users].sort()',{c:'good'}))),
+  `user?.address?.city;               // undefined, no error\n\nconst sorted = [...users].sort((a, b) => a.name.localeCompare(b.name));`, [36,37]);
+
+add('fetch and errors',
+  ['<code>await fetch(url)</code> <b>resolves</b> even for a 404','So check <code>response.ok</code> yourself','It rejects only when the request itself fails'],
+  flow('a 404 still resolves',['await fetch(url)','promise resolves, status 404','if (!response.ok) throw …'],['','bad','good']),
+  `const response = await fetch(url);\nif (!response.ok) {\n  throw new Error(response.status);\n}\nconst data = await response.json();`, [40]);
+
+/* ---------------------------------------------------------------- */
+SEC = '5 · Tailwind and responsive UI';
+add('Setting up Tailwind v4',
+  ['One line in CSS: <code>@import "tailwindcss";</code>','Define tokens in <code>@theme</code>','Declaring <code>--color-brand</code> there creates <code>bg-brand</code>, <code>text-brand</code> and more'],
+  flow('token to utility',['@import "tailwindcss";','@theme { --color-brand: … }','class="bg-brand"'],['','hi','good']),
+  `@import "tailwindcss";\n\n@theme {\n  --color-brand: #2563eb;\n}\n\n/* now available: bg-brand text-brand border-brand */`, [61,62]);
+
+add('Class names must be whole',
+  ['Tailwind scans source files for complete class strings','<code>bg-\${color}-500</code> is never seen, so no CSS is made','Map each option to a <b>complete</b> class name'],
+  versus('built versus mapped','`bg-${color}-500`|no CSS','{ red: "bg-red-500" }|CSS built'),
+  `const tone = {\n  red:   'bg-red-500',\n  green: 'bg-green-500',\n};\n<span className={tone[color]} />`, [63]);
+
+add('Spacing scale',
+  ['One step is 0.25rem, 4px at the default size','<code>p-4</code> is <b>1rem (16px)</b>','<code>h-12</code> is 48px, so a 48px header with 16px sides is <code>h-12 px-4</code>'],
+  boxModel('className="h-12 px-4"','0','0','0 16px','height 48px'),
+  `p-4     padding: 1rem;            /* 16px */\nh-12    height: 3rem;             /* 48px */\npx-4    padding-inline: 1rem;     /* 16px */\n\n<header className="h-12 px-4">…</header>`, [55,87]);
+
+add('Touch-friendly size',
+  ['<code>min-h-11 min-w-11</code> means <b>at least 44px</b> in both directions','WCAG 2.2 AA (2.5.8) asks for at least <b>24 by 24 CSS pixels</b>, with stated exceptions','44 by 44 is a comfortable stronger goal'],
+  svg('target sizes', G('step',.1,B(50,120,48,48,'',{c:'bad',m:2,p:2}), T(74,190,'24×24 AA','s')), G('step',.6,B(170,100,88,88,'44×44|min-h-11',{c:'good'})),
+    G('pulse',0, T(214,215,'finger-sized','s')), T(200,40,'target size','h')),
+  `<button className="min-h-11 min-w-11" aria-label="Close">✕</button>\n/* 11 × 0.25rem = 2.75rem = 44px */`, [57,127]);
+
+add('gap',
+  ['Put <code>gap-4</code> on the <b>parent</b>','Children get equal space between them, with no stray margin at the ends'],
+  svg('gap between flex children', B(20,80,360,140,'',{p:2}), row(110,80,['1','2','3'],{x:45,w:310,gap:35}), T(200,250,'gap-4','h')),
+  `<ul className="flex gap-4">\n  <li>One</li>\n  <li>Two</li>\n</ul>`, [58]);
+
+add('Borders and shadows',
+  ['<code>border border-slate-200</code>: width <b>and</b> colour, on all sides','<code>shadow-sm hover:shadow-md transition-shadow</code> deepens a card\'s shadow smoothly'],
+  svg('card lifting on hover', G('pulse',0, rect('m',62,62,300,180,14)), M(-6,-6, B(50,50,300,180,'border border-slate-200|hover → shadow-md',{m:0,p:10}))),
+  `<div className="rounded-lg border border-slate-200 p-4\n                shadow-sm transition-shadow hover:shadow-md">\n  Card\n</div>`, [56,44]);
+
+add('Mobile-first breakpoints',
+  ['Unprefixed utilities apply <b>everywhere</b>; a prefix applies <b>from that width up</b>','<code>md:</code> starts at <b>48rem (768px)</b>','So <code>text-center sm:text-left</code> is <b>centred</b> on a narrow phone'],
+  svg('screen widths', G('step',.1,B(25,90,70,160,'phone|centred')), G('step',.5,B(125,60,100,190,'sm 640|left')), G('step',.9,B(255,40,120,210,'md 768|48rem',{c:'hi'})), A(30,275,370,275), T(200,20,'styles add up as screens grow','s')),
+  `/* sm 40rem · md 48rem · lg 64rem · xl 80rem */\n<p className="text-center sm:text-left">Hello</p>`, [41,42,43]);
+
+add('Below a breakpoint',
+  ['<code>max-sm:</code> applies <b>only below</b> <code>sm</code>','Use it for the rare phone-only rule'],
+  svg('max-sm range', B(20,80,170,130,'max-sm:|below 640px',{c:'hi'}), B(210,80,170,130,'sm:|640px and up',{c:'dim'}), A(200,50,200,250)),
+  `<nav className="max-sm:hidden">…</nav>   // hidden on phones only`, [45]);
+
+add('A responsive grid',
+  ['<code>grid-cols-1 md:grid-cols-2 lg:grid-cols-4</code>','One column, then two from medium, then four from large'],
+  svg('1, 2 and 4 columns', T(70,25,'phone','s'), B(30,40,80,45,'',{m:2}), B(30,95,80,45,'',{m:2}), B(30,150,80,45,'',{m:2}), B(30,205,80,45,'',{m:2}),
+    T(185,25,'md','s'), G('step',.5, row(40,45,['',''],{x:140,w:90,gap:8,m:2}), row(95,45,['',''],{x:140,w:90,gap:8,m:2})),
+    T(320,25,'lg','s'), G('step',1.1, row(40,45,['','','',''],{x:260,w:120,gap:6,m:1,p:2}))),
+  `<ul className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">`, [46]);
+
+add('Columns that fit themselves',
+  ['<code>grid-cols-[repeat(auto-fit,minmax(16rem,1fr))]</code>','As many 16rem-or-wider columns as fit, with <b>no breakpoint classes</b>'],
+  svg('auto-fit reflows', row(50,70,['16rem+','16rem+','16rem+']), row(175,70,['16rem+','16rem+'],{x:60,w:280}), T(200,150,'narrower container → fewer columns','s')),
+  `<div className="grid gap-4\n     grid-cols-[repeat(auto-fit,minmax(16rem,1fr))]">\n  {cards}\n</div>`, [59]);
+
+add('Container queries',
+  ['A card can respond to its <b>parent\'s</b> width, not the viewport','Put <code>@container</code> on the parent and use <code>@md:</code> on children'],
+  svg('same card in two containers', B(20,40,130,220,'',{p:2}), B(35,70,100,60,'image',{m:2}), B(35,145,100,60,'text',{m:2}),
+    B(170,90,210,120,'',{p:2}), G('step',.6, B(183,108,80,84,'image',{m:2}), B(285,108,82,84,'text',{m:2})), T(85,280,'narrow parent','s'), T(275,240,'@md: parent','s')),
+  `<div className="@container">\n  <article className="flex flex-col @md:flex-row">…</article>\n</div>`, [60]);
+
+add('Page container',
+  ['<code>mx-auto max-w-7xl px-4 sm:px-6 lg:px-8</code>','Centred, capped in width, with side padding that grows'],
+  boxModel('mx-auto max-w-7xl px-4','auto (centres)','0','px-4 sm:px-6 lg:px-8','max 80rem'),
+  `<main className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">\n  …\n</main>`, [47]);
+
+add('Flex: two axes',
+  ['<code>justify-*</code> aligns on the <b>main axis</b>','<code>items-*</code> aligns on the <b>cross axis</b>','Logo left, menu right, centred vertically: <code>flex items-center justify-between</code>'],
+  svg('header layout', B(20,90,360,90,'',{p:4}), M(0,0,B(38,113,70,44,'Logo',{m:3})), B(292,113,70,44,'Menu',{m:3}),
+    A(120,135,280,135), T(200,120,'justify-between','s'), A(200,200,200,250), T(270,228,'items-center','s')),
+  `<header className="flex items-center justify-between">\n  <a href="/">Logo</a>\n  <button>Menu</button>\n</header>`, [48,49]);
+
+add('Equal cards, footer at bottom',
+  ['Grid items <b>stretch by default</b>; give a nested card <code>h-full</code>','Inside, use <code>flex flex-col</code>','<code>flex-1</code> on the body pushes the footer to the bottom'],
+  svg('equal height cards', row(30,240,['',''],{gap:30}), B(36,45,148,40,'title',{m:2}), B(36,95,148,130,'body|flex-1',{m:2,c:'hi'}), B(36,235,148,25,'footer',{m:2}),
+    B(216,45,148,40,'title',{m:2}), B(216,95,148,130,'short|flex-1',{m:2,c:'hi'}), B(216,235,148,25,'footer',{m:2})),
+  `<li>\n  <article className="flex h-full flex-col">\n    <h3>Title</h3>\n    <p className="flex-1">Body</p>\n    <footer>Actions</footer>\n  </article>\n</li>`, [50,51]);
+
+add('Flex children that misbehave',
+  ['A flex child will not shrink below its content, so <code>truncate</code> fails: add <code>min-w-0</code>','An icon gets squashed: give it <code>shrink-0</code>','<code>line-clamp-3</code> cuts a description to three lines with …'],
+  svg('truncate and shrink', B(20,40,360,70,'',{p:2}), B(34,55,40,40,'★',{m:2,c:'good'}), B(90,55,275,40,'A very long name that ends in…',{m:2}),
+    T(54,128,'shrink-0','s'), T(227,128,'min-w-0 truncate','s'), G('step',.6,B(60,160,280,110,'line one of the text|line two · line three…')), T(200,288,'line-clamp-3','s')),
+  `<div className="flex gap-3">\n  <Icon className="shrink-0" />\n  <p className="min-w-0 truncate">{longName}</p>\n</div>\n<p className="line-clamp-3">{description}</p>`, [52,53,54]);
+
+add('Which class wins?',
+  ['<code>class="p-4 p-2"</code>: the order in the attribute means nothing','The <b>order of the rules in the generated CSS</b> decides','Do not stack conflicting utilities'],
+  flow('cascade order',['class="p-4 p-2"','CSS file: .p-2 … then .p-4','later rule wins → p-4'],['','hi','good']),
+  `/* generated CSS */\n.p-2 { padding: 0.5rem; }\n.p-4 { padding: 1rem; }   /* later, so it wins */`, [64]);
+
+add('State variants',
+  ['<code>focus-visible:ring-2</code> shows a ring mainly for keyboard users','<code>group</code> on the card, <code>group-hover:</code> on a child','<code>peer</code> on an input, <code>peer-invalid:</code> on a <b>later</b> sibling'],
+  svg('group and peer', B(20,30,170,150,'',{p:2}), T(105,50,'group','h'), G('pulse',0,B(45,90,120,50,'group-hover:',{c:'hi'})),
+    B(220,40,160,55,'input.peer',{c:'bad'}), G('step',.8,A(300,100,300,128), B(220,135,160,55,'peer-invalid:|message')),
+    G('flash',0,B(130,225,140,45,'focus-visible',{c:'good'}))),
+  `<button className="focus-visible:ring-2">Save</button>\n\n<a className="group">\n  <h3 className="group-hover:underline">Title</h3>\n</a>\n\n<input type="email" className="peer" />\n<p className="invisible peer-invalid:visible">Bad email</p>`, [65,66,67]);
+
+add('Preferences and devices',
+  ['<code>dark:</code> follows <code>prefers-color-scheme: dark</code> by default','<code>motion-reduce:</code> and <code>motion-safe:</code> respect reduced motion','<code>hover:</code> in v4 does <b>not apply</b> on touch-only devices, which cannot hover'],
+  svg('three preferences', G('step',.1,B(20,70,110,150,'dark:|OS theme')), G('step',.6,B(145,70,110,150,'motion-|reduce:')), G('step',1.1,B(270,70,110,150,'hover:|mouse only')), M(14,0,T(200,250,'● →','h'))),
+  `<div className="bg-white dark:bg-slate-900">\n<div className="transition motion-reduce:transition-none">\n\n/* what hover: compiles to */\n@media (hover: hover) { .hover\\:underline:hover { … } }`, [69,70,71]);
+
+add('Hiding and outlines',
+  ['<code>sr-only</code> hides text visually but keeps it for screen readers','<code>outline-hidden</code> still shows an outline in <b>forced-colors</b> mode','<code>outline-none</code> removes it completely'],
+  versus('outline choices','outline-none|gone, even in forced colors','outline-hidden|kept in forced colors','sr-only: off screen, still read aloud'),
+  `<button className="focus-visible:outline-hidden focus-visible:ring-2">\n  <TrashIcon aria-hidden="true" />\n  <span className="sr-only">Delete</span>\n</button>`, [68,72]);
+
+add('Wide tables',
+  ['Wrap the table in a container with <code>overflow-x-auto</code>','Every column stays, and only the table scrolls'],
+  svg('table scrolls inside its box', B(30,70,230,160,'',{p:2}), M(-120,0, row(90,120,['id','name','role','date','pay'],{x:42,w:330,gap:6,m:1,p:1})), T(145,260,'overflow-x-auto','h')),
+  `<div className="overflow-x-auto">\n  <table className="min-w-full">…</table>\n</div>`, [73]);
+
+add('Reuse and semantics',
+  ['A long class list repeated in many places? <b>Extract a React component</b>','The page\'s primary navigation goes in <code>&lt;nav&gt;</code>'],
+  tree('one component, many uses','<Button>|classes once',['Save','Cancel','Delete'],[],'change it in one place'),
+  `function Button(props) {\n  return <button className="min-h-11 rounded-lg px-4 font-semibold" {...props} />;\n}\n\n<nav aria-label="Main">\n  <a href="/">Home</a>\n</nav>`, [74,75]);
+
+/* ---------------------------------------------------------------- */
+SEC = '6 · Design system and pixel-perfect work';
+add('Start from what exists',
+  ['Before building, check for an <b>existing design-system component</b>','Reuse the codebase\'s components and conventions','Tokens are the shared scale for space, type and colour'],
+  flow('order of work',['design shows a button','does the system have one?','reuse it','only then build new'],['','hi','good','']),
+  `import { Button } from '@/components/ui';\n\n<Button variant="primary">Save</Button>`, [80,144]);
+
+add('Off-scale values',
+  ['Designer asks for 17px text? Propose <code>text-base</code> and explain the small difference','27px spacing? Agree on a nearby step: <code>p-6</code> (24px) or <code>p-7</code> (28px)','Do not silently hard-code it'],
+  bars('nearest tokens',[['p-6','24px',190],['27px ?','not on the scale',214],['p-7','28px',222]]),
+  `<p className="text-base leading-6">…</p>   // 16px, not text-[17px]\n<div className="rounded-lg p-6">…</div>    // not p-[27px]`, [76,77]);
+
+add('Tokens or arbitrary values',
+  ['Arbitrary values such as <code>p-[13px]</code> <b>bypass the shared scale</b>, so styles drift apart','Add a new token only when the value is <b>systematic and will be reused</b>'],
+  versus('arbitrary versus token','p-[13px] p-[15px]|drift','p-3 p-4|one scale'),
+  `@theme {\n  --spacing-gutter: 1.375rem; /* used across many screens */\n}\n<div className="px-gutter">…</div>`, [78,79]);
+
+add('When the design is silent',
+  ['Only a desktop layout? Ask about mobile, and <b>state your assumption</b>','Only a default button? Ask for <b>hover, focus, active, disabled and loading</b>','"Menu"? Ask: drawer, popover or expanded nav'],
+  svg('button states', row(50,55,['default','hover ?','focus ?']), row(130,55,['active ?','disabled ?','loading ?']), G('pulse',0,T(200,230,'ask, do not guess','h'))),
+  `<button\n  className="bg-blue-700 hover:bg-blue-800 active:bg-blue-900\n             focus-visible:ring-2 disabled:opacity-50"\n  disabled={saving}\n>\n  {saving ? 'Saving…' : 'Save'}\n</button>`, [81,84,90]);
+
+add('Long content',
+  ['A title can be longer than a fixed header allows','Ask whether to <b>truncate or wrap</b>, then test with long text'],
+  versus('overflow options','A title that runs off…|truncate','A title that|wraps onto two'),
+  `<h1 className="min-w-0 truncate">{title}</h1>\n<h1 className="wrap-break-word">{title}</h1>`, [85]);
+
+add('Verifying the pixels',
+  ['Set a <b>320px viewport in DevTools</b> and compare with the screenshot','Check <b>320, 375, 768 and 1440px</b>','Look at spacing, height, text and overflow'],
+  svg('four widths', G('step',.1,B(20,90,38,170,'320',{m:2,p:1})), G('step',.4,B(75,80,48,180,'375',{m:2,p:1})), G('step',.7,B(140,60,85,200,'768',{m:2})), G('step',1,B(245,40,135,220,'1440',{m:2})), T(200,285,'DevTools device toolbar','s')),
+  `// Playwright: screenshot each width\nfor (const width of [320, 375, 768, 1440]) {\n  await page.setViewportSize({ width, height: 800 });\n  await page.screenshot({ path: \`header-\${width}.png\` });\n}`, [82,83]);
+
+add('Menu button',
+  ['An icon-only button needs a name: <code>aria-label="Open menu"</code>','Say it is open with <code>aria-expanded="true"</code> on the button'],
+  svg('button opens panel', B(280,30,80,55,'☰',{c:'hi'}), T(320,105,'aria-expanded','s'), G('step',.8,B(180,130,180,140,'menu panel|Home · About')), G('step',.5,A(300,100,280,126))),
+  `<button type="button"\n        aria-label="Open menu"\n        aria-expanded={open}\n        onClick={() => setOpen(o => !o)}>\n  <MenuIcon aria-hidden="true" />\n</button>`, [88,89]);
+
+/* ---------------------------------------------------------------- */
+SEC = '7 · Performance';
+add('Measure first',
+  ['A slow screen? Use the <b>React Profiler</b> or a <b>performance trace</b> before changing anything','A PR claims it is faster? Ask for <b>before and after measurements</b>'],
+  bars('before and after',[['before','320 ms',300],['after','90 ms',110]]),
+  `<Profiler id="list" onRender={(id, phase, ms) => console.log(id, phase, ms)}>\n  <List />\n</Profiler>`, [91,149]);
+
+add('React.memo',
+  ['Skips a re-render when props are <b>shallowly equal</b>','A parent\'s re-render then leaves the child alone','Only worth it where rendering is measurably costly'],
+  tree('memoised child stays still','Parent re-renders',['Row (memo)|same props','Row|no memo'],['flash','good','flash'],'memo = skipped'),
+  `const Row = memo(function Row({ row, onSelect }) {\n  return <button onClick={() => onSelect(row.id)}>{row.name}</button>;\n});`, [92]);
+
+add('New props break memo',
+  ['<code>onClick={() =&gt; select(row.id)}</code> is a <b>new function</b> on every render','<code>style={{ margin: 4 }}</code> is a <b>new object</b> on every render','Either one makes the memoised child render again'],
+  svg('new identity each render', row(40,70,['render 1|fn #1 {}#1','render 2|fn #2 {}#2']), M(0,0,A(200,125,200,170)), G('flash',0,B(100,185,200,70,'memo Row|renders again',{c:'bad'}))),
+  `<Row onClick={() => select(row.id)} />   // new function\n<Row style={{ margin: 4 }} />            // new object`, [93,96]);
+
+add('useCallback and useMemo',
+  ['<code>useCallback</code> keeps a <b>function\'s identity</b> until dependencies change','<code>useMemo</code> caches a <b>computed value</b> until dependencies change','If the child is not memoised, <code>useCallback</code> gains little or nothing'],
+  versus('two hooks','useCallback|same function','useMemo|same value'),
+  `const select = useCallback(id => onSelect(id), [onSelect]);\nconst sorted = useMemo(() => [...rows].sort(byName), [rows]);`, [19,94,95]);
+
+add('Very large lists',
+  ['50,000 rows: <b>virtualise</b>, rendering only the visible ones','Server can filter? <b>Paginate or load more</b> while scrolling','After virtualising, check <b>keyboard navigation and scroll position</b>'],
+  svg('only a window of rows exists', B(120,20,160,260,'',{p:1,c:'dim'}), M(0,120, B(110,40,180,110,'visible window|rows 20 to 30',{c:'hi'})), T(330,150,'50,000','h'), T(60,150,'in DOM: ~15','s')),
+  `const v = useVirtualizer({\n  count: 50000,\n  getScrollElement: () => ref.current,\n  estimateSize: () => 44,\n});\nv.getVirtualItems().map(item => <Row key={item.key} index={item.index} />);`, [97,98,99]);
+
+add('Code splitting',
+  ['<code>React.lazy</code> with a dynamic <code>import()</code> loads a heavy chart only when needed','Wrap it in <code>&lt;Suspense&gt;</code> with a fallback','The module needs a <b>default export</b> that is a component','Split first at <b>route or large feature</b> boundaries'],
+  svg('bundle split', B(20,50,200,90,'main bundle|loads first'), G('step',.6,B(260,160,120,90,'chart chunk|on demand',{c:'hi'})), G('step',.9,A(160,148,252,200)), G('spin',0,T(320,80,'◠','h')), T(320,115,'fallback','s')),
+  `const Chart = lazy(() => import('./Chart')); // Chart.jsx: export default\n\n<Suspense fallback={<p>Loading chart…</p>}>\n  {showChart && <Chart />}\n</Suspense>`, [100,101,102,103]);
+
+add('Do not fetch what you have',
+  ['If the parent already passes the data, <b>render from props</b>','No second request, no copied state, no loading flash'],
+  tree('data arrives as props','Parent|has users',['UserList|renders users'],[],'no second fetch'),
+  `function UserList({ users }) {\n  return <ul>{users.map(u => <li key={u.id}>{u.name}</li>)}</ul>;\n}`, [104]);
+
+add('Responsive typing',
+  ['<code>useDeferredValue</code> lets the input update first and the heavy list catch up','Debouncing waits for a pause: the cleanup calls <code>clearTimeout</code> so <b>only the latest value</b> is applied'],
+  flow('debounce',['type "a" → timer 1','type "ab" → clear 1, timer 2','pause 300ms → apply "ab"'],['bad','','good']),
+  `const deferred = useDeferredValue(query);\n\nfunction useDebounced(value, delay = 300) {\n  const [v, setV] = useState(value);\n  useEffect(() => {\n    const id = setTimeout(() => setV(value), delay);\n    return () => clearTimeout(id);\n  }, [value, delay]);\n  return v;\n}`, [105,106]);
+
+add('Stale responses',
+  ['An older request can finish <b>after</b> a newer one','Abort the old one with <code>AbortController</code> in the effect cleanup'],
+  svg('race between requests', T(60,60,'"re"','h'), A(100,60,340,60), T(60,140,'"react"','h'), A(100,140,220,140), G('flash',0,B(250,190,130,60,'late "re"|aborted ✕',{c:'bad'}))),
+  `useEffect(() => {\n  const controller = new AbortController();\n  fetch(\`/search?q=\${query}\`, { signal: controller.signal })\n    .then(r => r.json()).then(setResults)\n    .catch(e => { if (e.name !== 'AbortError') setError(e); });\n  return () => controller.abort();\n}, [query]);`, [107]);
+
+add('Context and images',
+  ['A new context value object re-renders <b>every consumer</b>: memoise the value or split the context','Give images <code>width</code> and <code>height</code>, or an aspect ratio, so the page does not jump'],
+  svg('context and reserved space', B(20,20,170,60,'Provider value'), G('flash',0, row(110,50,['user','user'],{x:20,w:170,gap:12})),
+    B(220,40,160,120,'reserved|16 : 9',{c:'good'}), G('step',.8,B(220,185,160,60,'text stays put'))),
+  `const value = useMemo(() => ({ user, logout }), [user, logout]);\n<Auth.Provider value={value}>\n\n<img src="hero.jpg" width="1200" height="630" alt="" />\n<div className="aspect-video">…</div>`, [109,110]);
+
+/* ---------------------------------------------------------------- */
+SEC = '8 · Accessibility and usability';
+add('Use a real button',
+  ['An action is <code>&lt;button type="button"&gt;</code>','Enter <b>and</b> Space activate it','A clickable <code>div</code> has no focus, no keyboard support and no button role'],
+  versus('div or button','<div onClick>|no focus, no keys','<button>|focus, Enter, Space'),
+  `<button type="button" onClick={run}>Run</button>\n\n<div onClick={run}>Run</div>   // avoid`, [111,112,113]);
+
+add('The first rule of ARIA',
+  ['If a <b>native element</b> does the job, use it','Add ARIA only when HTML cannot express it'],
+  flow('choose the element',['need a control','is there an HTML element?','yes → use it','no → ARIA + keyboard code'],['','hi','good','']),
+  `<button>…</button>          // yes\n<div role="button">…</div>  // only as a last resort`, [137]);
+
+add('Tab order',
+  ['<code>tabIndex={0}</code> joins the tab order','<code>tabIndex={-1}</code> is focusable but skipped by Tab','Positive values <b>override the natural order</b>: avoid them','Quick test: <b>Tab through</b>, checking order, visible focus and activation'],
+  svg('tab moves focus', row(100,60,['1','2','3','4']), M(282,0, rect('m',16,90,82,80,10)), B(130,220,140,45,'tabIndex={-1}|by script',{c:'dim'}), T(200,60,'Tab →','h')),
+  `<div tabIndex={0}>in the tab order</div>\n<h2 tabIndex={-1} ref={headingRef}>focus by script</h2>\n// avoid: tabIndex={3}`, [114,115,140]);
+
+add('Labels',
+  ['Link them with <code>&lt;label htmlFor="email"&gt;</code> and a matching input <code>id</code>','A placeholder is not a label: it <b>disappears on typing</b> and is not a reliable name'],
+  svg('label linked to input', B(30,40,110,45,'Email',{c:'hi'}), B(30,120,340,60,'ada@example.com'), A(85,90,85,114), T(230,62,'htmlFor="email" = id="email"','s'), G('pulse',0,T(200,230,'placeholder vanishes when you type','s'))),
+  `<label htmlFor="email">Email</label>\n<input id="email" type="email" />`, [116,117]);
+
+add('Errors on a field',
+  ['<code>aria-invalid</code> marks the field, <code>aria-describedby</code> points to the message','A red border alone is not enough: add <b>text or an icon</b>'],
+  versus('error display','red border only|colour alone','⚠ Enter a valid email|icon + text'),
+  `<input id="email"\n       aria-invalid={Boolean(error)}\n       aria-describedby={error ? 'email-error' : undefined} />\n{error && <p id="email-error">⚠ {error}</p>}`, [118,126]);
+
+add('Announcing changes',
+  ['<code>aria-live="polite"</code>: update text inside a region that is already there, such as a result count','<code>role="status"</code> suits "Loading notifications"','<code>role="alert"</code> interrupts: only for <b>urgent</b> messages'],
+  svg('politeness levels', G('step',.1,B(20,70,110,120,'polite|"12 results"')), G('step',.6,B(145,70,110,120,'status|"Loading…"')), G('step',1.1,B(270,70,110,120,'alert|"Save failed"',{c:'bad'})), T(200,240,'waits politely … or interrupts','s')),
+  `<p aria-live="polite">{results.length} results</p>\n<p role="status">Loading notifications…</p>\n<p role="alert">Payment failed</p>`, [119,120,121]);
+
+add('Alternative text',
+  ['Decorative image: <code>alt=""</code>','A logo that is the only content of the home link: the <b>organisation name or destination</b>'],
+  versus('alt choices','decoration|alt=""','logo link|alt="Acme home"'),
+  `<img src="swirl.svg" alt="" />\n\n<a href="/">\n  <img src="logo.svg" alt="Acme home" />\n</a>`, [122,123]);
+
+add('Contrast and colour',
+  ['Normal text: at least <b>4.5:1</b>','Large text: at least <b>3:1</b>','Never rely on colour alone: unread items shown in blue also need <b>weight or a text label</b>'],
+  svg('contrast samples', B(20,50,170,80,'small text|4.5 : 1'), B(210,50,170,80,'LARGE|3 : 1'), G('step',.6,B(20,170,170,70,'• unread|bold + label',{c:'good'})), G('step',1,B(210,170,170,70,'read|normal weight',{c:'dim'}))),
+  `<p className={item.unread ? 'font-semibold' : 'text-slate-600'}>\n  {item.unread && <span>New: </span>}\n  {item.message}\n</p>`, [124,125,139]);
+
+add('Modal: focus and keys',
+  ['On open, focus moves <b>into the dialog</b>','<b>Escape</b> closes it','On close, focus returns to the <b>control that opened it</b>'],
+  flow('dialog focus journey',['Open button (focused)','dialog opens → focus inside','press Escape','focus back on Open button'],['','hi','','good']),
+  `const openerRef = useRef(null);\n\nfunction close() {\n  dialogRef.current.close();\n  openerRef.current.focus();\n}`, [128,129,130]);
+
+add('Modal: markup',
+  ['Custom dialog: <code>role="dialog"</code>, <code>aria-modal</code>, <code>aria-labelledby</code>','The page behind must not receive focus or clicks (<code>inert</code>)','Native <code>&lt;dialog&gt;</code> with <code>showModal()</code> gives much of this for free'],
+  svg('dialog above an inert page', B(15,20,370,260,'',{c:'dim'}), T(80,45,'page: inert','s'), G('step',.5,B(80,80,240,150,'dialog|aria-labelledby="t"',{c:'hi',p:10}))),
+  `<div role="dialog" aria-modal="true" aria-labelledby="t">\n  <h2 id="t">Delete file?</h2>\n</div>\n<main inert>…</main>\n\n// or native\ndialogRef.current.showModal();`, [131,132,133]);
+
+add('Page structure',
+  ['One <code>&lt;main&gt;</code> for the central content','Heading levels follow the <b>document structure</b>, not the look','Name a <code>&lt;section&gt;</code> with <code>aria-labelledby</code> and its heading\'s <code>id</code>'],
+  svg('landmarks', B(20,15,360,45,'<header> · <nav>'), B(20,80,360,160,'',{p:4}), T(60,100,'<main>','h'), G('step',.5,B(45,120,310,100,'<section aria-labelledby="h">|<h2 id="h">Employees')), B(20,260,360,28,'<footer>',{m:2,p:1})),
+  `<main>\n  <h1>Team</h1>\n  <section aria-labelledby="emp">\n    <h2 id="emp">Employees</h2>\n  </section>\n</main>`, [134,135,136]);
+
+add('Every data view has states',
+  ['Handle <b>loading, empty, error and success</b>','Test each one, plus disabled controls'],
+  svg('four states', row(60,75,['loading|…','empty|none yet']), row(170,75,['error|retry','success|list'],{cs:['bad','good']})),
+  `if (loading) return <p role="status">Loading…</p>;\nif (error)   return <p role="alert">Could not load.</p>;\nif (!items.length) return <p>No items yet.</p>;\nreturn <List items={items} />;`, [138]);
+
+/* ---------------------------------------------------------------- */
+SEC = '9 · Coding exercise and interview';
+add('Start of the exercise',
+  ['First, <b>read the whole prompt</b> before editing','State the <b>inputs, outputs, edge cases and assumptions</b>','Then build the <b>smallest working vertical slice</b>'],
+  flow('first minutes',['read everything','inputs · outputs · edges · assumptions','one thin slice that works','then extend'],['','hi','good','']),
+  `// Inputs: users[] { id, name, role }\n// Output: filtered list + result count\n// Edges: empty list, no match, long names\n// Assume: data already loaded`, [141,142,143]);
+
+add('Ambiguity and finishing',
+  ['Unclear requirement? <b>Ask, or state your assumption and continue</b>','Before submitting, <b>review code and state, and test keyboard and resizing</b>'],
+  flow('finish line',['unclear? ask or assume aloud','build','review code and state','test keyboard + resize'],['hi','','good','good']),
+  `// ASSUMPTION: search matches name and role, case-insensitive.\n// TODO with more time: server-side filtering.`, [145,150]);
+
+add('Explaining a decision',
+  ['<b>Requirements</b> and constraints','Chosen <b>approach</b>, then <b>trade-offs</b>','<b>Quality</b>: accessibility and performance','<b>Improvements</b> with more time'],
+  flow('answer structure',['1 requirements','2 approach','3 trade-offs','4 quality: a11y, performance','5 improvements']),
+  `// "Users need to find people quickly (requirement).\n//  I filter during render (approach).\n//  Fine to a few thousand rows (trade-off).\n//  Count is announced politely (quality).\n//  Next: virtualise (improvement)."`, [146]);
+
+add('Reviewing a pull request',
+  ['Faster, but mobile navigation removed? <b>Ask to restore it and split unrelated changes</b>','A fixed-height sidebar risks <b>clipping or overflow on small screens</b>','Ask for proof of the speed gain'],
+  svg('review findings', B(20,40,90,220,'fixed|sidebar',{c:'bad'}), G('flash',0,T(65,285,'clips ↓','s')), B(130,40,250,60,'mobile nav: removed ✕',{c:'bad'}), G('step',.6,B(130,130,250,60,'split: perf PR | UX PR',{c:'good'})), G('step',1.1,B(130,210,250,50,'measurements?'))),
+  `<aside className="h-[600px]">        {/* clips on short screens */}\n<aside className="min-h-0 overflow-y-auto">`, [147,148]);
+
+add('You are ready',
+  ['All 150 quiz topics are covered','Flip back with ☰ to any chapter','Then take the React + Tailwind CSS quiz'],
+  boxModel('good luck','practise','measure','explain','150 questions'),
+  `// State your assumption, build a thin slice,\n// test with the keyboard, explain the trade-off.`);
+
+/* ============================================================
+   Engine
+   ============================================================ */
+const $ = id => document.getElementById(id);
+const stage=$('stage'), titleEl=$('title'), bodyEl=$('body'), overlay=$('overlay'), toc=$('toc');
+let cur = 0, timers = [], codeOpen = false;
+
+/* ---------- text to speech (Web Speech API, or clips made by build-audio.py) ---------- */
+const TTS = 'speechSynthesis' in window;
+let soundOn = false;                       // off until asked: browsers block speech before a gesture
+try { soundOn = localStorage.getItem('twr-sound') === 'on'; } catch(e){}
+let voice = null, token = 0, audio = null;
+function pickVoice(){
+  const v = speechSynthesis.getVoices().filter(x=>/^en/i.test(x.lang) && !x.name.includes('+'));
+  voice = v.find(x=>/^en-GB$/i.test(x.lang)) || v.find(x=>/^en-US$/i.test(x.lang)) || v[0] || null;
+}
+if (TTS){ pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+const plain = h => { const d=document.createElement('div'); d.innerHTML=h; return d.textContent.replace(/\s+/g,' ').trim(); };
+function stopSpeech(){
+  if (TTS) speechSynthesis.cancel();
+  if (audio){ audio.onended = audio.onerror = audio.onplaying = null; audio.pause(); audio = null; }
+}
+function sayBrowser(html, started, done){
+  if (!TTS) return false;
+  const u = new SpeechSynthesisUtterance(plain(html));
+  if (voice){ u.voice = voice; u.lang = voice.lang; }
+  u.rate = 1; u.onstart = started; u.onend = done; u.onerror = done;
+  speechSynthesis.speak(u);
+  return true;
+}
+/* clips are loaded before they are needed, so text and voice start together.
+   Only the latest few stay loaded: browsers cap the number of audio elements. */
+const clips = new Map();
+function load(html){
+  const name = (window.NARRATION||{})[plain(html)];
+  if (!name) return null;
+  let a = clips.get(name);
+  if (a) clips.delete(name);                    // re-insert as newest
+  else { a = new Audio('audio/'+name); a.preload = 'auto'; }
+  clips.set(name, a);
+  for (const [k, old] of clips){
+    if (clips.size <= 16) break;
+    if (old !== audio){ old.removeAttribute('src'); old.load(); clips.delete(k); }
+  }
+  return a;
+}
+function preload(i){ const s = S[i]; if (s && soundOn) s.b.concat(s.code ? HINT : []).forEach(load); }
+/* onStart fires when the voice is actually heard; onDone when it ends */
+function say(html, onStart, onDone){
+  const my = token;
+  const done = () => { if (my===token && onDone) onDone(); };
+  if (!soundOn) return false;
+  const started = () => { if (my===token) onStart(); };
+  const a = load(html);
+  if (!a) return sayBrowser(html, started, done);
+  stopSpeech();
+  audio = a; a.currentTime = 0;
+  a.onplaying = started;
+  a.onended = done;
+  a.onerror = () => { audio = null; if (!sayBrowser(html, started, done)) { started(); done(); } };
+  a.play().catch(() => a.onerror && a.onerror());
+  return true;
+}
+function setSoundUI(){
+  $('snd').classList.toggle('muted', !soundOn);
+  $('snd').setAttribute('aria-pressed', String(soundOn));
+}
+const clearTimers = () => { timers.forEach(clearTimeout); timers = []; };
+
+/* small highlighter for JSX, JS and CSS: one pass, so tokens never nest */
+function highlight(src){
+  const re = /(\/\*[\s\S]*?\*\/|(?<![:\\])\/\/[^\n]*)|("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`)|(<\/?[A-Za-z][\w.]*|\/?>)|\b(const|let|function|return|if|else|for|of|await|async|import|from|new|throw|export|default)\b|\b(\d+(?:\.\d+)?(?:px|rem|ms)?)\b/g;
+  let out='', last=0, m;
+  while ((m = re.exec(src))){
+    const cls = m[1]?'cm' : m[2]?'st' : m[3]?'tg' : m[4]?'kw' : 'vl';
+    out += esc(src.slice(last, m.index)) + `<span class="${cls}">${esc(m[0])}</span>`;
+    last = re.lastIndex;
+  }
+  return out + esc(src.slice(last));
+}
+
+function show(i){
+  clearTimers(); token++; stopSpeech(); closeCode(); closeToc();
+  cur = Math.max(0, Math.min(S.length-1, i));
+  history.replaceState(null,'','#'+(cur+1));
+  const s = S[cur];
+  $('count').textContent = `${cur+1} / ${S.length}`;
+  $('sec').textContent = s.sec;
+  $('bar').style.width = ((cur+1)/S.length*100)+'%';
+
+  stage.classList.add('out');
+  timers.push(setTimeout(()=>{ stage.innerHTML = s.v; stage.classList.remove('out'); }, 180));
+
+  titleEl.classList.remove('fly'); void titleEl.offsetWidth;
+  titleEl.textContent = s.t;
+  titleEl.classList.add('fly');
+  bodyEl.innerHTML = '';
+
+  /* bullets appear one at a time; with sound on, each waits for the previous one to be read */
+  const items = s.code ? s.b.concat(HINT) : s.b.slice();
+  const my = token;
+  timers.push(setTimeout(()=>{
+    bodyEl.innerHTML = '<ul></ul>';
+    const ul = bodyEl.firstChild;
+    const step = k => {
+      if (my!==token || k>=items.length) return;
+      const li = document.createElement('li');
+      li.innerHTML = items[k];
+      if (s.code && k===items.length-1) li.className = 'hint';
+      let shown = false;
+      const reveal = () => { if (!shown && my===token){ shown = true; ul.appendChild(li); } };
+      const next = () => { reveal(); timers.push(setTimeout(()=>step(k+1), 150)); };
+      if (say(items[k], reveal, next)) timers.push(setTimeout(reveal, 900));   // never leave text waiting on audio
+      else { reveal(); timers.push(setTimeout(()=>step(k+1), 450)); }
+    };
+    step(0);
+  }, 450));
+  preload(cur); preload(cur+1);
+}
+
+function openCode(){
+  const s = S[cur]; if (!s.code) return;
+  $('code').innerHTML = highlight(s.code);
+  overlay.classList.add('show'); codeOpen = true;
+}
+function closeCode(){ overlay.classList.remove('show'); codeOpen = false; }
+function closeToc(){ toc.classList.remove('show'); }
+
+/* contents: one button per chapter */
+S.forEach((s,i)=>{
+  if (i && S[i-1].sec===s.sec) return;
+  const b = document.createElement('button');
+  b.textContent = `${s.sec}  (slide ${i+1})`;
+  b.addEventListener('click', ()=>show(i));
+  toc.appendChild(b);
+});
+$('menu').addEventListener('click', ()=>{ closeCode(); toc.classList.toggle('show'); });
+$('snd').addEventListener('click', () => {
+  soundOn = !soundOn;
+  try { localStorage.setItem('twr-sound', soundOn?'on':'off'); } catch(err){}
+  setSoundUI();
+  if (!soundOn) stopSpeech(); else show(cur);
+});
+
+/* tap zones: left 30% = previous, centre 40% = code, right 30% = next */
+function onTap(x){
+  const w = innerWidth;
+  if (x < w*0.3) show(cur-1);
+  else if (x > w*0.7) show(cur+1);
+  else codeOpen ? closeCode() : openCode();
+}
+let down = null, lastTouch = 0;
+function gestureStart(e, pt){
+  if (e.target.closest('#snd,#menu,#toc')) { down = null; return; }
+  down = { x:pt.clientX, y:pt.clientY, t:Date.now() };
+}
+function gestureEnd(pt){
+  if (!down) return;
+  const dx = pt.clientX - down.x, dy = pt.clientY - down.y, d = down;
+  down = null;
+  if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.5) show(cur + (dx < 0 ? 1 : -1));
+  else if (Math.hypot(dx, dy) < 12 && Date.now() - d.t < 700) onTap(pt.clientX);
+}
+addEventListener('touchstart', e => { lastTouch = Date.now(); if (e.touches.length>1) down=null; else gestureStart(e, e.changedTouches[0]); }, {passive:true});
+addEventListener('touchend',   e => { lastTouch = Date.now(); gestureEnd(e.changedTouches[0]); }, {passive:true});
+addEventListener('touchcancel', () => { down = null; });
+addEventListener('mousedown', e => { if (Date.now()-lastTouch > 800) gestureStart(e, e); });
+addEventListener('mouseup',   e => { if (Date.now()-lastTouch > 800) gestureEnd(e); });
+addEventListener('keydown', e => {
+  const onButton = e.target.closest('button');
+  if (e.key==='ArrowRight'||e.key==='PageDown') show(cur+1);
+  else if (e.key==='ArrowLeft'||e.key==='PageUp') show(cur-1);
+  else if (!onButton && (e.key===' '||e.key==='Enter'||e.key==='c')) { e.preventDefault(); codeOpen?closeCode():openCode(); }
+  else if (e.key==='Escape') { closeCode(); closeToc(); }
+});
+
+setSoundUI();
+const startAt = parseInt(location.hash.slice(1),10);
+show(isNaN(startAt) ? 0 : startAt-1);
+</script>
+</body>
+</html>
