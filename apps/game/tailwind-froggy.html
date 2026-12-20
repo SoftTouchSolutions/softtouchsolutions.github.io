@@ -7,26 +7,40 @@
 <script src="https://cdn.tailwindcss.com"></script>
 <style>
   *{box-sizing:border-box} body{font-family:ui-sans-serif,system-ui,sans-serif}
+  #tailwind-safelist{display:none!important}
   .pond{position:relative;min-height:390px;border:8px solid #14532d;border-radius:18px;overflow:hidden;
     background:radial-gradient(ellipse at 20% 25%,#0f766e 0,#115e59 45%,#064e3b 100%);}
   .pond:before{content:"";position:absolute;inset:0;opacity:.16;background-image:radial-gradient(#a7f3d0 1px,transparent 1px);background-size:22px 22px;pointer-events:none}
   .pad-layer{position:absolute;inset:0;pointer-events:none}
-  .pad{position:absolute;width:58px;height:58px;border-radius:50%;transform:translate(-50%,-50%);display:grid;place-items:center;opacity:.96;filter:drop-shadow(0 4px 3px #022c22);border:3px solid rgba(255,255,255,.28)}
-  .pad:before{content:"";position:absolute;inset:5px;border-radius:50%;border:2px solid rgba(0,0,0,.12)}
-  .pad:after{content:"";position:absolute;right:-2px;top:2px;width:19px;height:23px;background:#115e59;clip-path:polygon(0 0,100% 0,0 100%)}
-  .pad.green{background:radial-gradient(circle at 35% 30%,#bbf7d0,#22c55e 68%,#15803d)}
-  .pad.yellow{background:radial-gradient(circle at 35% 30%,#fef9c3,#eab308 68%,#a16207)}
-  .pad.red{background:radial-gradient(circle at 35% 30%,#fecaca,#ef4444 68%,#991b1b)}
-  .pad.blue{background:radial-gradient(circle at 35% 30%,#bfdbfe,#3b82f6 68%,#1e40af)}
+  /* Target marker: 58px across, just larger than the 48px frog. */
+  .pad{position:absolute;width:58px;height:58px;border-radius:50%;transform:translate(-50%,-50%);border:6px dotted #fff;background:transparent;box-shadow:0 0 0 2px rgba(0,0,0,.22);z-index:1}
   .frog-layer{position:absolute;inset:0;display:flex;padding:24px;gap:8px;pointer-events:none}
+  .measure-layer{visibility:hidden!important;pointer-events:none!important}
   .frog{width:48px;height:48px;flex:0 0 48px;border-radius:50%;display:grid;place-items:center;font-size:29px;z-index:2;filter:drop-shadow(0 3px 2px #022c22)}
   .frog.green{background:#22c55e}.frog.yellow{background:#facc15}.frog.red{background:#ef4444}.frog.blue{background:#3b82f6}
+  /* Local Flexbox utility fallback. Answers still use Tailwind class names; these rules
+     keep the core game layout deterministic if the CDN has not finished compiling yet. */
+  .frog-layer.justify-start{justify-content:flex-start}.frog-layer.justify-end{justify-content:flex-end}
+  .frog-layer.justify-center{justify-content:center}.frog-layer.justify-between{justify-content:space-between}
+  .frog-layer.justify-around{justify-content:space-around}.frog-layer.justify-evenly{justify-content:space-evenly}
+  .frog-layer.items-start{align-items:flex-start}.frog-layer.items-end{align-items:flex-end}
+  .frog-layer.items-center{align-items:center}.frog-layer.items-baseline{align-items:baseline}.frog-layer.items-stretch{align-items:stretch}
+  .frog-layer.flex-row{flex-direction:row}.frog-layer.flex-row-reverse{flex-direction:row-reverse}
+  .frog-layer.flex-col{flex-direction:column}.frog-layer.flex-col-reverse{flex-direction:column-reverse}
+  .frog-layer.flex-wrap{flex-wrap:wrap}.frog-layer.flex-nowrap{flex-wrap:nowrap}.frog-layer.flex-wrap-reverse{flex-wrap:wrap-reverse}
+  .frog-layer.content-start{align-content:flex-start}.frog-layer.content-end{align-content:flex-end}
+  .frog-layer.content-center{align-content:center}.frog-layer.content-between{align-content:space-between}
+  .frog-layer.content-around{align-content:space-around}.frog-layer.content-evenly{align-content:space-evenly}
+  .frog-layer .order-1{order:1}.frog-layer .self-start{align-self:flex-start}
+  .frog-layer .self-end{align-self:flex-end}.frog-layer .self-center{align-self:center}
   .editor{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;tab-size:2}
   .hidden-measure{position:absolute;left:-10000px;top:0;visibility:hidden}
   .level-dot{width:12px;height:12px;border-radius:50%}
 </style>
 </head>
 <body class="min-h-screen bg-slate-950 text-slate-100">
+<!-- Static Tailwind utility safelist: the Play CDN cannot reliably discover class names stored only in JavaScript strings. -->
+<div id="tailwind-safelist" aria-hidden="true" class="hidden justify-start justify-end justify-center justify-between justify-around justify-evenly items-start items-end items-center items-baseline items-stretch flex-row flex-row-reverse flex-col flex-col-reverse flex-wrap flex-nowrap flex-wrap-reverse content-start content-end content-center content-between content-around content-evenly order-1 self-start self-end self-center"></div>
 <header class="border-b border-slate-800 bg-slate-900">
  <div class="mx-auto flex max-w-7xl items-center justify-between px-5 py-4">
   <div><div class="text-2xl font-black tracking-tight text-lime-300">🐸 TAILWIND FROGGY</div><p class="text-xs text-slate-400">24 Flexbox challenges · solve with Tailwind utility classes</p></div>
@@ -54,11 +68,11 @@
   <div class="rounded-2xl border border-slate-800 bg-slate-900 p-5">
    <div class="flex flex-wrap items-center justify-between gap-3">
     <div><p id="levelLabel" class="text-xs font-bold uppercase tracking-widest text-lime-300">LEVEL 01 OF 24</p><h1 id="title" class="mt-1 text-2xl font-bold">Right to the edge</h1></div>
-    <div class="flex gap-2"><button id="prev" class="rounded-lg border border-slate-700 px-4 py-2 text-sm hover:bg-slate-800">← Previous</button><button id="next" class="rounded-lg bg-lime-400 px-4 py-2 text-sm font-bold text-slate-950 hover:bg-lime-300">Next →</button></div>
+
    </div>
    <p id="instruction" class="mt-3 text-slate-300"></p>
    <div class="mt-4 flex items-center gap-2 text-xs text-slate-400"><span class="h-3 w-3 rounded-full bg-lime-400"></span> Match each frog to the lily pad of the same colour.</div>
-   <div id="pond" class="pond mt-3"><div id="pads" class="pad-layer"></div><div id="frogs" class="frog-layer"></div></div>
+   <div id="pond" class="pond mt-3"><div id="pads" class="pad-layer"></div><div id="frogs" class="frog-layer"></div><div id="measure" class="frog-layer measure-layer" aria-hidden="true"></div></div>
    <div id="status" class="mt-3 min-h-6 text-sm text-slate-300">Add the right Tailwind classes, then press Run.</div>
   </div>
   <div class="rounded-2xl border border-slate-800 bg-slate-900 p-5">
@@ -68,7 +82,16 @@
     <textarea id="answer" rows="3" spellcheck="false" class="editor mt-2 w-full resize-y rounded-lg border border-slate-700 bg-slate-900 p-3 text-sm text-lime-200 outline-none focus:border-lime-400" placeholder="e.g. justify-end items-center"></textarea>
     <div class="mt-2 text-xs text-slate-500">For individual-frog challenges, use tokens such as <code>frog-2:order-1</code> or <code>frog-3:self-end</code>.</div>
    </div>
-   <div class="mt-4 flex flex-wrap gap-2"><button id="run" class="rounded-lg bg-lime-400 px-5 py-2.5 font-bold text-slate-950 hover:bg-lime-300">▶ Run</button><button id="hint" class="rounded-lg border border-slate-700 px-4 py-2.5 hover:bg-slate-800">Show hint</button><button id="reset" class="rounded-lg border border-slate-700 px-4 py-2.5 hover:bg-slate-800">Reset</button><button id="solution" class="rounded-lg border border-slate-700 px-4 py-2.5 hover:bg-slate-800">Show solution</button></div>
+   <div class="mt-4 flex flex-wrap items-center gap-2">
+    <button id="run" class="rounded-lg bg-lime-400 px-5 py-2.5 font-bold text-slate-950 hover:bg-lime-300">▶ Run</button>
+    <button id="hint" class="rounded-lg border border-slate-700 px-4 py-2.5 hover:bg-slate-800">Show hint</button>
+    <button id="reset" class="rounded-lg border border-slate-700 px-4 py-2.5 hover:bg-slate-800">Reset</button>
+    <button id="solution" class="rounded-lg border border-slate-700 px-4 py-2.5 hover:bg-slate-800">Show solution</button>
+    <div class="ml-auto flex items-center gap-2">
+     <button id="prev" class="rounded-lg border border-slate-700 px-4 py-2.5 text-sm hover:bg-slate-800">← Previous</button>
+     <button id="next" class="rounded-lg bg-lime-400 px-4 py-2.5 text-sm font-bold text-slate-950 hover:bg-lime-300">Next →</button>
+    </div>
+   </div>
    <div id="hintBox" class="mt-3 hidden rounded-lg border border-amber-900 bg-amber-950/40 p-3 text-sm text-amber-200"></div>
   </div>
  </section>
@@ -110,32 +133,52 @@ function childClasses(token,index){let cls=[];for(const t of token.split(/\s+/))
 function containerClasses(token){return token.split(/\s+/).filter(t=>t&&!/^frog-\d+:/.test(t)).join(" ");}
 function makeFrogs(parent,n,token=""){parent.innerHTML="";parent.style.width=n>=6?"330px":"100%";parent.style.maxWidth="100%";for(let i=0;i<n;i++){let f=document.createElement("div");f.className=`frog ${colours[i%4]} ${childClasses(token,i)}`;f.textContent="🐸";parent.appendChild(f);}}
 function positionsFor(n,classes){
- const host=document.createElement("div");host.className="hidden-measure";host.style.position="absolute";host.style.left="-10000px";host.style.top="0";host.style.width=$("pond").clientWidth+"px";host.style.height=$("pond").clientHeight+"px";
- const row=document.createElement("div");row.className="frog-layer "+containerClasses(classes);row.style.position="absolute";row.style.inset="0";row.style.padding="24px";row.style.gap="8px";row.style.maxWidth=n>=6?"330px":"100%";
- makeFrogs(row,n,classes);host.appendChild(row);document.body.appendChild(host);
- const rowRect=row.getBoundingClientRect();
- const rects=[...row.children].map(e=>{let r=e.getBoundingClientRect();return {x:r.left-rowRect.left+r.width/2,y:r.top-rowRect.top+r.height/2};});
- host.remove();return rects;
+ // Use a separate invisible measurement layer. The visible frogs never move while
+ // target coordinates are calculated, avoiding temporary-layout flicker and races.
+ const layer=$("measure"), pads=$("pads");
+ layer.className="frog-layer measure-layer "+containerClasses(classes);
+ layer.style.width=n>=6?"330px":"100%";
+ layer.style.maxWidth="100%";
+ makeFrogs(layer,n,classes);
+ const origin=pads.getBoundingClientRect();
+ return [...layer.children].map(el=>{
+   const r=el.getBoundingClientRect();
+   return {x:r.left-origin.left+r.width/2,y:r.top-origin.top+r.height/2};
+ });
 }
-function renderPads(n,solution){$("pads").innerHTML="";positionsFor(n,solution).forEach((p,i)=>{let d=document.createElement("div");d.className="pad "+colours[i%4];d.style.left=p.x+"px";d.style.top=p.y+"px";d.textContent="🪷";$("pads").appendChild(d);});}
+function renderPads(n,solution){
+ $("pads").innerHTML="";
+ const targetPositions=positionsFor(n,solution);
+ targetPositions.forEach((p,i)=>{
+  const marker=document.createElement("div");
+  marker.className="pad";
+  marker.style.left=p.x+"px";
+  marker.style.top=p.y+"px";
+  marker.setAttribute("aria-label",`Target position for ${colours[i%4]} frog`);
+  $("pads").appendChild(marker);
+ });
+}
 function render(){
  const [title,desc]=levels[current];const n=counts[current];$("levelLabel").textContent=`LEVEL ${String(current+1).padStart(2,"0")} OF 24`;$("title").textContent=title;$("instruction").textContent=desc;
  $("progressText").textContent=`${completed.size} / 24`; $("progress").style.width=(completed.size/24*100)+"%";
  $("prev").disabled=current===0;$("prev").classList.toggle("opacity-40",current===0);$("next").textContent=current===23?"Finish ✓":"Next →";
  $("answer").value="";$("status").textContent="Add the right Tailwind classes, then press Run.";$("hintBox").classList.add("hidden");$("hintBox").textContent="";shownSolution=false;
+ $("frogs").className="frog-layer";$("frogs").style.width="";$("frogs").style.maxWidth="";
  makeFrogs($("frogs"),n);renderPads(n,solutions[current]);
  [...$("levelGrid").children].forEach((b,i)=>{b.className="level-dot cursor-pointer "+(i===current?"ring-2 ring-white ring-offset-2 ring-offset-slate-900 ":"")+(completed.has(i)?"bg-lime-400":"bg-slate-600 hover:bg-slate-400");b.title="Level "+(i+1);});
 }
 function run(){
  const input=$("answer").value.trim().replace(/\s+/g," ");$("frogs").className="frog-layer "+containerClasses(input);$("frogs").style.maxWidth=counts[current]>=6?"330px":"100%";makeFrogs($("frogs"),counts[current],input);
- const target=positionsFor(counts[current],solutions[current]),actual=[...$("frogs").children].map(e=>{let r=e.getBoundingClientRect(),p=$("frogs").getBoundingClientRect();return{x:r.left-p.left+r.width/2,y:r.top-p.top+r.height/2}});
+ const target=positionsFor(counts[current],solutions[current]);
+ const origin=$("pads").getBoundingClientRect();
+ const actual=[...$("frogs").children].map(e=>{const r=e.getBoundingClientRect();return{x:r.left-origin.left+r.width/2,y:r.top-origin.top+r.height/2}});
  const ok=actual.length===target.length&&actual.every((p,i)=>Math.abs(p.x-target[i].x)<6&&Math.abs(p.y-target[i].y)<6);
  if(ok){completed.add(current);$("status").innerHTML='<span class="font-bold text-lime-300">✓ Excellent! All frogs found their lily pads.</span>'; $("progressText").textContent=`${completed.size} / 24`;$("progress").style.width=(completed.size/24*100)+"%";[...$("levelGrid").children][current].classList.replace("bg-slate-600","bg-lime-400");}
  else $("status").innerHTML='<span class="text-amber-300">Not quite. Adjust your Tailwind classes and try again.</span>';
 }
 $("levelGrid").innerHTML=levels.map((_,i)=>`<button class="level-dot" data-level="${i}"></button>`).join("");
 $("levelGrid").addEventListener("click",e=>{let b=e.target.closest("[data-level]");if(b){current=+b.dataset.level;render();}});
-$("run").onclick=run;$("prev").onclick=()=>{if(current>0){current--;render();}};$("next").onclick=()=>{if(current<23){current++;render();}else $("status").textContent=completed.size===24?"You completed all 24 levels. Amazing!":"Complete all levels to finish the game."};
+$("run").onclick=()=>run();$("prev").onclick=()=>{if(current>0){current--;render();}};$("next").onclick=()=>{if(current<23){current++;render();}else $("status").textContent=completed.size===24?"You completed all 24 levels. Amazing!":"Complete all levels to finish the game."};
 $("reset").onclick=()=>render();$("hint").onclick=()=>{$("hintBox").textContent=levels[current][3];$("hintBox").classList.remove("hidden");};
 $("solution").onclick=()=>{$("answer").value=solutions[current];shownSolution=true;run();};
 window.addEventListener("resize",()=>renderPads(counts[current],solutions[current]));
