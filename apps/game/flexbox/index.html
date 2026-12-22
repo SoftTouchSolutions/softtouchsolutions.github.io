@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Flexbox | MMBG</title>
+<style>
+html,body{margin:0;height:100%;background:#101520}
+body{display:grid;place-items:center;overflow:hidden}
+canvas{max-width:100vw;max-height:100vh;object-fit:contain;outline:none}
+</style>
+
+<script type="module">
+import init, * as bindings from '/apps/game/flexbox/flexbox-66de729fcb85663.js';
+const wasm = await init({ module_or_path: '/apps/game/flexbox/flexbox-66de729fcb85663_bg.wasm' });
+
+
+window.wasmBindings = bindings;
+
+
+dispatchEvent(new CustomEvent("TrunkApplicationStarted", {detail: {wasm}}));
+
+</script>
+<link rel="modulepreload" href="/apps/game/flexbox/flexbox-66de729fcb85663.js" crossorigin="anonymous" integrity="sha384-y5P1g6qh/LZzAV5LXnh+NnuxClOq0SJXx7RIzI4evSyCf7yVpkr0+DxCGN73elQ3"><link rel="preload" href="/apps/game/flexbox/flexbox-66de729fcb85663_bg.wasm" crossorigin="anonymous" integrity="sha384-GbMRIadn1v6qdmSPCqzbiqiiFsr8TlEAgCq+lc9OisYuTYnyCuguKZPBBA+P6xIb" as="fetch" type="application/wasm"></head><body></body></html>
